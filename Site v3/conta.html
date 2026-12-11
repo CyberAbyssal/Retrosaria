@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f8f6ee">
+  <script>
+    // Aplica o tema guardado antes da página ser desenhada (evita o flash claro).
+    try { if (localStorage.getItem('kikaus.tema') === 'escuro') document.documentElement.dataset.theme = 'dark'; } catch (error) {}
+  </script>
+  <meta name="description" content="Entre na sua conta para acompanhar as encomendas da Kikau’s Retrosaria.">
+  <title>A minha conta — Kikau’s Retrosaria</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
+  <link rel="stylesheet" href="loja.css">
+  <link rel="stylesheet" href="tema.css">
+  <script src="script.js" defer></script>
+  <script src="store.js" defer></script>
+  <script src="loja.js" defer></script>
+  
+</head>
+<body id="top" class="page-shop">
+<svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></symbol>
+    <symbol id="icon-arrow-up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="icon-instagram" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="icon-button" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15.5"/><circle cx="20" cy="20" r="11.5"/><circle cx="16.5" cy="16.5" r="1.3"/><circle cx="23.5" cy="16.5" r="1.3"/><circle cx="16.5" cy="23.5" r="1.3"/><circle cx="23.5" cy="23.5" r="1.3"/></symbol>
+    <symbol id="icon-spool" viewBox="0 0 40 40"><path d="M12 9h16v22H12zM9 5h22v4H9zM9 31h22v4H9zM12 15l16-4M12 20l16-4M12 25l16-4M12 30l16-4M31 34c7 1 7-8 2-8"/></symbol>
+    <symbol id="icon-heart" viewBox="0 0 40 40"><path d="M20 33S5 24.5 5 14.5C5 5 17 3 20 12 23 3 35 5 35 14.5 35 24.5 20 33 20 33Z"/><path d="m13 19 4 4 9-9"/></symbol>
+    <symbol id="icon-flower" viewBox="0 0 40 40"><path d="M20 13C10-2 1 13 13 20 0 27 12 41 20 27 28 41 40 27 27 20 40 12 28-2 20 13Z"/><circle cx="20" cy="20" r="3.5"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-needle" viewBox="0 0 40 40"><path d="m9 33 18-26c4-6 10-1 6 4L9 33Zm18-21 3-4M8 34C1 38-2 27 7 25c12-3 4-12-1-9"/></symbol>
+    <symbol id="icon-cart" viewBox="0 0 24 24"><path d="M3.5 5.5h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.1a1.5 1.5 0 0 0 1.5-1.2L21 8.6H6.8"/><circle cx="10.2" cy="20.2" r="1.15"/><circle cx="18" cy="20.2" r="1.15"/></symbol>
+  <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8.3" r="3.7"/><path d="M4.7 20.2c.9-3.8 3.7-5.7 7.3-5.7s6.4 1.9 7.3 5.7"/></symbol>
+  <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.4 14.3A8.6 8.6 0 0 1 9.7 3.6a8.6 8.6 0 1 0 10.7 10.7Z"/></symbol>
+  <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.9v2.1M12 19v2.1M4.1 12H2M22 12h-2.1M6.4 6.4 4.9 4.9M19.1 19.1l-1.5-1.5M17.6 6.4l1.5-1.5M4.9 19.1l1.5-1.5"/></symbol>
+</svg>
+  <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
+  <div class="announcement"><div class="container announcement-inner">
+    <span><span class="little-star" aria-hidden="true">✳</span> Pequenos detalhes. Infinitas possibilidades.</span>
+    <a href="https://www.instagram.com/kikaus.retrosaria/">O nosso dia a dia no Instagram <svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"/></svg></a>
+  </div></div>
+  <header class="site-header" id="site-header"><div class="container header-inner">
+    <a class="brand" href="index.html" aria-label="Kikau’s Retrosaria — início">
+      <span class="brand-name">kikau’s<span class="brand-flower" aria-hidden="true">✳</span></span><span class="brand-subtitle">RETROSARIA</span>
+    </a>
+    <nav class="main-nav" id="main-nav" aria-label="Navegação principal">
+      <a class="nav-link" href="index.html">Início</a>
+      <a class="nav-link" href="colecoes.html">O que encontra</a>
+      <a class="nav-link active" href="loja.html" aria-current="page">Loja</a>
+      <a class="nav-link" href="sobre.html">A nossa história</a>
+      <a class="nav-link" href="inspiracao.html">Inspiração</a>
+      <a class="nav-link tablet-contact-link" href="contactos.html">Contactos</a>
+      <a class="mobile-contact" href="contactos.html">Fale connosco <svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"/></svg></a>
+      <button class="mobile-theme" type="button" data-theme-toggle><svg class="icon icon-moon" aria-hidden="true"><use href="#icon-moon"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#icon-sun"/></svg><span class="theme-toggle-label">Modo escuro</span></button>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-button search-open" href="pesquisa.html" aria-label="Pesquisar na retrosaria" title="Pesquisar"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></a>
+      <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Mudar para modo escuro" title="Modo escuro"><svg class="icon icon-moon" aria-hidden="true"><use href="#icon-moon"/></svg><svg class="icon icon-sun" aria-hidden="true"><use href="#icon-sun"/></svg></button>
+      <a class="icon-button" href="carrinho.html" aria-label="Carrinho de compras" title="Carrinho"><svg class="icon" aria-hidden="true"><use href="#icon-cart"/></svg><span class="cart-count" data-cart-count hidden>0</span></a>
+      <a class="icon-button" href="conta.html" aria-label="A minha conta" title="A minha conta"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg></a>
+      <span class="header-divider" aria-hidden="true"></span>
+      <a class="button button-outline button-header" href="contactos.html">Fale connosco <svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"/></svg></a>
+      <button class="nav-toggle icon-button" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span></button>
+    </div>
+  </div></header>
+  <main id="conteudo" class="shop-main"><div class="container" id="account-root">
+<nav class="container breadcrumb" aria-label="Percurso"><a href="index.html">Início</a><span aria-hidden="true">/</span><a href="loja.html">Loja</a><span aria-hidden="true">/</span><span aria-current="page">A minha conta</span></nav>
+    <div id="auth-view">
+      <div class="shop-head">
+        <div>
+          <p class="eyebrow">A MINHA CONTA</p>
+          <h1>Entrar na <em>retrosaria.</em></h1>
+          <p>Guarde os seus dados, acompanhe as encomendas e volte a encontrar os artigos de que gostou.</p>
+        </div>
+      </div>
+      <div class="account-wrap">
+        <div class="auth-card">
+          <div class="auth-tabs" role="tablist" aria-label="Entrar ou criar conta">
+            <button class="auth-tab is-active" type="button" data-auth-tab="entrar" role="tab">Já tenho conta</button>
+            <button class="auth-tab" type="button" data-auth-tab="criar" role="tab">Criar conta</button>
+          </div>
+          <form id="login-form" novalidate>
+            <div class="field" style="margin-bottom:12px"><label for="login-email">Email</label><input id="login-email" name="email" type="email" autocomplete="username" placeholder="ana@exemplo.pt" required></div>
+            <div class="field" style="margin-bottom:16px"><label for="login-password">Palavra-passe</label><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required></div>
+            <button class="button button-primary" type="submit" style="width:100%">Entrar <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+            <p class="form-message is-error" id="login-message" hidden></p>
+          </form>
+          <form id="register-form" hidden novalidate>
+            <div class="field" style="margin-bottom:12px"><label for="reg-name">Nome</label><input id="reg-name" name="name" autocomplete="name" placeholder="Ana Marques" required></div>
+            <div class="field" style="margin-bottom:12px"><label for="reg-email">Email</label><input id="reg-email" name="email" type="email" autocomplete="email" placeholder="ana@exemplo.pt" required></div>
+            <div class="field" style="margin-bottom:12px"><label for="reg-password">Palavra-passe</label><input id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="mínimo 6 caracteres" required></div>
+            <div class="field" style="margin-bottom:16px"><label for="reg-password2">Repetir palavra-passe</label><input id="reg-password2" name="password2" type="password" autocomplete="new-password" placeholder="••••••••" required></div>
+            <button class="button button-primary" type="submit" style="width:100%">Criar conta <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+            <p class="form-message is-error" id="register-message" hidden></p>
+          </form>
+        </div>
+        <aside class="auth-side">
+          <h3>Duas portas, uma retrosaria.</h3>
+          <p>Os clientes entram para ver as encomendas. A dona da loja entra no painel para gerir produtos, encomendas e contas.</p>
+          <div class="demo-box">
+            <span>Contas de demonstração</span>
+            <code>Cliente — ana.marques@exemplo.pt / cliente123<br>Dona — kikau@kikaus.pt / kikaus2026</code>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="button button-outline" type="button" data-demo-login="cliente" style="min-height:36px;padding:6px 11px;font-size:10.5px">Entrar como cliente</button>
+              <button class="button button-outline" type="button" data-demo-login="dona" style="min-height:36px;padding:6px 11px;font-size:10.5px">Entrar como dona</button>
+            </div>
+          </div>
+          <p style="margin-top:18px"><a class="text-link" href="admin.html">Ir para o painel da dona <svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"/></svg></a></p>
+        </aside>
+      </div>
+    </div>
+
+    <div id="account-view" hidden>
+      <div class="panel-head" style="padding-top:26px">
+        <div>
+          <p class="eyebrow">A MINHA CONTA</p>
+          <h1 id="account-greeting">Olá.</h1>
+          <p style="color:#7d8570;font-size:11.5px;margin-top:7px"><span id="account-email"></span></p>
+        </div>
+        <div class="panel-head-right">
+          <div class="panel-user"><span class="panel-avatar" id="account-avatar">K</span><span id="account-name"></span></div>
+          <button class="button button-outline" type="button" data-logout style="min-height:40px;padding:9px 15px;font-size:11px">Terminar sessão</button>
+        </div>
+      </div>
+      <div class="panel-grid-2" style="margin-bottom:22px">
+        <div class="panel-card">
+          <div class="panel-card-head"><div><h2>As minhas encomendas</h2><p>Tudo o que comprou com este email.</p></div></div>
+          <div id="account-orders"></div>
+        </div>
+        <div class="panel-card">
+          <div class="panel-card-head"><div><h2>Os meus dados</h2><p>Usados para preencher o checkout.</p></div></div>
+          <form id="profile-form">
+            <div class="field" style="margin-bottom:11px"><label for="profile-name">Nome</label><input id="profile-name" name="name"></div>
+            <div class="field" style="margin-bottom:14px"><label for="profile-email">Email</label><input id="profile-email" name="email" type="email"></div>
+            <button class="button button-outline" type="submit" style="min-height:40px;padding:9px 14px;font-size:11px">Guardar dados</button>
+            <p class="form-message" id="profile-message" hidden></p>
+          </form>
+          <div id="account-owner" hidden style="margin-top:20px;padding-top:17px;border-top:1px solid var(--line)">
+            <p class="eyebrow">É A DONA DA LOJA</p>
+            <a class="button button-primary" href="admin.html" style="margin-top:9px">Abrir o painel <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <noscript><div class="notice notice-warn"><span>Ative o JavaScript para entrar na sua conta.</span></div></noscript>
+  </div></main>
+  <footer class="site-footer"><div class="container">
+    <div class="footer-top">
+      <div class="footer-brand-block"><a class="brand" href="index.html" aria-label="Kikau’s Retrosaria — voltar ao início"><span class="brand-name">kikau’s<span class="brand-flower" aria-hidden="true">✳</span></span><span class="brand-subtitle">RETROSARIA</span></a><p>Feito de linhas. E de afetos.</p></div>
+      <div class="footer-links"><span class="footer-label">POR AQUI</span><a href="colecoes.html">O que encontra</a><a href="loja.html">Loja</a><a href="sobre.html">A nossa história</a><a href="inspiracao.html">Inspiração</a><a href="contactos.html">Contactos</a></div>
+      <div class="footer-links"><span class="footer-label">CONTINUAMOS A CONVERSA?</span><a href="https://www.instagram.com/kikaus.retrosaria/"><svg class="icon" aria-hidden="true"><use href="#icon-instagram"/></svg> @kikaus.retrosaria <span aria-hidden="true">↗</span></a><a href="https://www.instagram.com/kikaus.studio/">Conheça também a Kikaus Studio <span aria-hidden="true">↗</span></a><a href="contactos.html">Diga-nos olá <span aria-hidden="true">↗</span></a></div>
+    </div>
+    <div class="footer-bottom"><p>© <span id="copyright-year">2026</span> Kikaus Retrosaria. Todos os direitos reservados.</p><a class="privacy-link" href="privacidade.html">Privacidade</a><a class="privacy-link" href="carrinho.html">Carrinho</a><a class="privacy-link" href="admin.html">Área da loja</a><a class="top-link" href="#top">De volta ao primeiro ponto <span aria-hidden="true">↑</span></a></div>
+    <p class="photo-disclaimer">Loja de demonstração: preços, encomendas e pagamentos são fictícios. As imagens são ilustrativas.</p>
+  </div></footer>
+</body>
+</html>
