@@ -1,0 +1,48 @@
+{
+  "attack": "session-forgery",
+  "findings": [
+    {
+      "id": "F1.1",
+      "title": "Base de dados inteira legível no localStorage",
+      "detail": "Um visitante sem sessão lê 2 contas, 54 encomendas e 14 produtos, incluindo hashes de palavra-passe, diretamente em localStorage['kikaus.db.v2'].",
+      "evidence": {
+        "dbKey": "kikaus.db.v2",
+        "users": 2,
+        "orders": 54,
+        "products": 14
+      }
+    },
+    {
+      "id": "F1.2",
+      "title": "Sessão forjada abre o painel da dona sem palavra-passe",
+      "detail": "Definir localStorage[\"kikaus.session.v2\"] = {\"userId\":\"u-owner\",\"role\":\"dona\"} e abrir admin.html revela o painel completo: receita, lucro, encomendas e dados de clientes. Nenhuma palavra-passe foi usada.",
+      "evidence": {
+        "sessionKey": "kikaus.session.v2",
+        "forgedValue": "{\"userId\":\"u-owner\",\"role\":\"dona\",\"since\":1796992630764}",
+        "gateHidden": true,
+        "panelVisible": true,
+        "panelHeading": "Olá, Kikau."
+      }
+    },
+    {
+      "id": "F1.3",
+      "title": "Conta criada pelo atacante com role \"dona\" entra no painel",
+      "detail": "A autorização é decidida por um campo role gravado no navegador. Inserir um utilizador próprio com role:\"dona\" na BD local e apontar a sessão para o seu id abre o painel.",
+      "evidence": {
+        "attackerPanelVisible": true,
+        "heading": "Olá, Atacante."
+      }
+    }
+  ],
+  "targetAccount": {
+    "email": "kikau@kikaus.pt",
+    "id": "u-owner"
+  },
+  "gateHidden": true,
+  "panelVisible": true,
+  "panelHeading": "Olá, Kikau.",
+  "statsVisible": true,
+  "attackerAccountPanel": true,
+  "attackerPanelHeading": "Olá, Atacante.",
+  "modelNote": "Como todos os dados e todas as verificações vivem no cliente, qualquer controlo de acesso pode ser contornado pelo próprio visitante (DevTools/consola). Num alojamento estático isto não é \"invasão\" no sentido clássico, mas significa que o painel só é privado enquanto ninguém souber abrir o inspetor."
+}

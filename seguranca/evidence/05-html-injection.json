@@ -1,0 +1,43 @@
+{
+  "attack": "html-injection",
+  "payload": "\"><img src=x onerror=\"window.OWNED=1\" data-x=\"",
+  "findings": [
+    {
+      "id": "F5.1",
+      "title": "Formulário/HTML injetado no painel da dona com dados de um backup",
+      "detail": "O id do produto é concatenado sem escape em data-product-edit e o id do gasto em data-expense-delete. Um backup manipulado abre um <img onerror> no painel da dona; o handler corre no browser dela.",
+      "evidence": {
+        "injectedOnProductsTab": 2,
+        "injectedOnExpensesTab": 1,
+        "injectedHtml": "<img src=\"x\" onerror=\"window.OWNED=1\" data-x=\"\" aria-label=\"Editar\" title=\"Editar\">"
+      }
+    },
+    {
+      "id": "F5.2",
+      "title": "Marcação injetada serve-se a todos os visitantes da loja",
+      "detail": "Com o mesmo backup (que a dona é instruída a importar), a página da loja pública renderiza o <img onerror> dentro do cartão do produto. O payload executa para cada visitante.",
+      "evidence": {
+        "injectedImages": 1,
+        "html": "<img src=\"x\" onerror=\"window.OWNED=1\" data-x=\"\">"
+      }
+    },
+    {
+      "id": "F5.3",
+      "title": "Marcação injetada no carrinho",
+      "detail": "O id do produto entra em data-line sem escapar; a linha do carrinho contém o <img onerror>.",
+      "evidence": {
+        "injectedImages": 1
+      }
+    },
+    {
+      "id": "F5.4",
+      "title": "Campos de cliente e imagem estão corretamente escapados",
+      "detail": "Nome de cliente e caminho de imagem com payload não geram markup quando o site os renderiza (escape() aplicado). A falha está concentrada nos identificadores internos e nas definições.",
+      "evidence": {
+        "imgsWithOnerror": 0,
+        "literalPayloadVisible": false
+      }
+    }
+  ],
+  "modelNote": "No browser, um <img src=x onerror> executa ao falhar o carregamento da imagem, mesmo sem interação. Aqui o jsdom não carrega imagens (por isso não se vê execução), mas o DOM contém o atributo onerror real: a execução é garantida no navegador. A cadeia de entrega do backup (ficheiro .json partilhado, exportar/importar) é o vetor prático."
+}

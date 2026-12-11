@@ -1,0 +1,12 @@
+{
+  "name": "retrosaria-pentest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Harness e ataques automatizados contra o site Kikau's Retrosaria (Site v3).",
+  "scripts": {
+    "test": "node attacks/run-all.js"
+  },
+  "dependencies": {
+    "jsdom": "^31.2.0"
+  }
+}

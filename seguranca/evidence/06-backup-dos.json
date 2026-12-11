@@ -1,0 +1,39 @@
+{
+  "attack": "backup-dos",
+  "findings": [
+    {
+      "id": "F6.1",
+      "title": "Backup com um campo nulo deixa o painel em branco",
+      "detail": "orderList() ordena por b.date.localeCompare(a.date); com date:null a ordenação lança exceção durante bootPanel() e o painel nunca renderiza (main vazio). A dona perde acesso ao painel até limpar os dados do browser.",
+      "evidence": {
+        "crashed": true,
+        "panelMainChildren": null,
+        "input": {
+          "date": null,
+          "status": 12345,
+          "items": null
+        }
+      }
+    },
+    {
+      "id": "F6.2",
+      "title": "importData() confia na estrutura do ficheiro",
+      "detail": "importData só verifica Array.isArray(products) e Array.isArray(orders). Users, settings e o resto são aceites como estiverem: abre caminho para campos em falta/nulos e para a injeção do ataque 05.",
+      "evidence": {
+        "validatedFields": [
+          "products (array)",
+          "orders (array)"
+        ],
+        "unvalidated": [
+          "users",
+          "settings",
+          "expenses",
+          "counter",
+          "campos internos de cada registo"
+        ]
+      }
+    }
+  ],
+  "thrown": "Cannot read properties of null (reading 'localeCompare')",
+  "runRecovery": "A recuperação exige localStorage.clear() ou \"Repor dados de demonstração\" (que apaga produtos reais)."
+}
