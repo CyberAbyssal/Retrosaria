@@ -1,0 +1,54 @@
+{
+  "attack": "account-takeover-unverified-email",
+  "findings": [
+    {
+      "id": "F3.1",
+      "title": "Registar com email alheio dá acesso ao histórico dessa pessoa",
+      "detail": "register() não envia nem verifica email. Registar marta.coelho@exemplo.pt com qualquer palavra-passe faz aparecer na conta as 6 encomendas dessa cliente (referências, datas, totais).",
+      "evidence": {
+        "ordersRendered": 6,
+        "sample": [
+          "KC-2026-004630/10/2026 · 2 artigo(s)Concluída16,70 €Ver",
+          "KC-2026-002904/09/2026 · 4 artigo(s)Concluída61,80 €Ver",
+          "KC-2026-001915/08/2026 · 4 artigo(s)Concluída54,40 €Ver"
+        ]
+      }
+    },
+    {
+      "id": "F3.2",
+      "title": "Encomenda completa e endereço visíveis pelo link direto",
+      "detail": "A confirmação em encomenda.html?ref=… mostra nome, morada, código postal, telefone, email e artigos sem sessão.",
+      "evidence": {
+        "ref": "KC-2026-0004",
+        "leaksAddress": true,
+        "leaksPhone": true
+      }
+    },
+    {
+      "id": "F3.3",
+      "title": "Credenciais de demonstração publicadas na própria página de conta",
+      "detail": "conta.html mostra o email e a palavra-passe da dona e da cliente de exemplo. Quem publicar o site como está expõe o painel a qualquer visitante (README incluído).",
+      "evidence": {
+        "publishedEmail": "ana.marques@exemplo.pt",
+        "publishedPassword": "cliente123"
+      }
+    }
+  ],
+  "victim": {
+    "email": "marta.coelho@exemplo.pt",
+    "seededOrders": 6
+  },
+  "registration": {
+    "ok": true,
+    "role": "cliente",
+    "accepted": true
+  },
+  "exposed": {
+    "ordersRendered": 6,
+    "sample": [
+      "KC-2026-004630/10/2026 · 2 artigo(s)Concluída16,70 €Ver",
+      "KC-2026-002904/09/2026 · 4 artigo(s)Concluída61,80 €Ver",
+      "KC-2026-001915/08/2026 · 4 artigo(s)Concluída54,40 €Ver"
+    ]
+  }
+}

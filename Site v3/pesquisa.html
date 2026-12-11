@@ -4,10 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f8f6ee">
-  <script>
-    // Aplica o tema guardado antes da página ser desenhada (evita o flash claro).
-    try { if (localStorage.getItem('kikaus.tema') === 'escuro') document.documentElement.dataset.theme = 'dark'; } catch (error) {}
-  </script>
+  <script src="boot.js"></script>
   <meta name="description" content="Pesquise as coleções de linhas, rendas, botões e materiais da Kikaus Retrosaria.">
   <title>Pesquisar — Kikau’s Retrosaria</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -17,6 +14,7 @@
   <link rel="stylesheet" href="loja.css">
   <link rel="stylesheet" href="tema.css">
   <script src="script.js" defer></script>
+  <script src="security.js" defer></script>
   <script src="store.js" defer></script>
   <script src="loja.js" defer></script>
   <noscript><style>@media (max-width:760px) {

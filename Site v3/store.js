@@ -1,9 +1,23 @@
 'use strict';
 /* Kikau's Retrosaria — pequena base de dados da loja.
-   Guarda tudo no próprio navegador (localStorage). Sem servidor, sem contas externas. */
+   Guarda tudo no próprio navegador (localStorage). Sem servidor, sem contas externas.
+   Versão endurecida (segurança):
+   - palavras-passe com PBKDF2-SHA-256 + salt (security.js);
+   - sessões assinadas com HMAC e expiração;
+   - a dona arranca com uma palavra-passe temporária mostrada uma única vez,
+     em vez da antiga password fixa publicada no README;
+   - backups e dados importados passam por validação de schema. */
 (function () {
-  const DB_KEY = 'kikaus.db.v2';
-  const SESSION_KEY = 'kikaus.session.v2';
+  const Sec = window.KikausSecurity;
+  if (!Sec) {
+    console.error('security.js tem de ser carregado antes de store.js.');
+    return;
+  }
+
+  const DB_KEY = 'kikaus.db.v3';
+  const LEGACY_DB_KEY = 'kikaus.db.v2';
+  const SESSION_KEY = 'kikaus.session.v3';
+  const LEGACY_SESSION_KEY = 'kikaus.session.v2';
   const CART_KEY = 'kikaus.cart.v2';
   const memory = {};
 
@@ -48,15 +62,21 @@
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-  function hash(text) {
-    const salted = 'kikaus::' + String(text);
-    let h = 5381;
-    for (let i = 0; i < salted.length; i += 1) h = ((h * 33) ^ salted.charCodeAt(i)) >>> 0;
-    return 'k' + h.toString(36);
+  const isDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const safeDate = value => (isDate(value) ? value : '');
+
+  /* Compara sequências sem revelar posições por tempo (uso didático). */
+  function same(a, b) {
+    const left = String(a || '');
+    const right = String(b || '');
+    if (left.length !== right.length) return false;
+    let diff = 0;
+    for (let i = 0; i < left.length; i += 1) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+    return diff === 0;
   }
 
   function uid(prefix) {
-    return prefix + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+    return prefix + Sec.randomId(9).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 9);
   }
 
   function todayISO() {
@@ -67,7 +87,7 @@
   function fmtDate(iso) {
     if (!iso) return '—';
     const d = new Date(iso + (iso.length === 10 ? 'T12:00:00' : ''));
-    if (Number.isNaN(d.getTime())) return iso;
+    if (Number.isNaN(d.getTime())) return '—';
     return d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
   }
 
@@ -105,19 +125,21 @@
     { id: 'p14', name: 'Kit "Primeiros pontos"', category: 'essenciais', price: 27.5, cost: 12.8, stock: 10, img: 'assets/knitting-hands.webp', tags: ['Iniciantes', 'Guia incluído'], desc: 'Tudo para aprender a tricotar: lã, agulhas, marcadores e um guia ilustrado com os primeiros pontos.', active: true, featured: true }
   ];
 
+  /* Clientes fictícios: nomes e email de exemplo, mas SEM moradas/telefones
+     com aparência real (antes pareciam pessoas de Aveiro). */
   const CUSTOMERS = [
-    { name: 'Ana Marques', email: 'ana.marques@exemplo.pt', phone: '912 345 678', address: 'Rua do Carmo 18', postal: '3800-101', city: 'Aveiro' },
-    { name: 'Rui Pereira', email: 'rui.pereira@exemplo.pt', phone: '934 118 220', address: 'Travessa da Sé 4', postal: '3810-114', city: 'Aveiro' },
-    { name: 'Marta Coelho', email: 'marta.coelho@exemplo.pt', phone: '966 442 901', address: 'Rua Direita 77', postal: '3750-112', city: 'Águeda' },
-    { name: 'Inês Bastos', email: 'ines.bastos@exemplo.pt', phone: '913 771 552', address: 'Avenida 25 de Abril 9', postal: '3860-201', city: 'Estarreja' },
-    { name: 'Sofia Nunes', email: 'sofia.nunes@exemplo.pt', phone: '925 630 187', address: 'Praça do Peixe 3', postal: '3800-245', city: 'Aveiro' },
-    { name: 'Tiago Alves', email: 'tiago.alves@exemplo.pt', phone: '938 220 415', address: 'Rua Nova 45', postal: '3050-221', city: 'Mealhada' },
-    { name: 'Beatriz Lima', email: 'beatriz.lima@exemplo.pt', phone: '967 118 309', address: 'Largo da Igreja 12', postal: '3780-154', city: 'Anadia' },
-    { name: 'Helena Costa', email: 'helena.costa@exemplo.pt', phone: '914 507 663', address: 'Rua do Mercado 21', postal: '3830-503', city: 'Ílhavo' },
-    { name: 'Carla Dias', email: 'carla.dias@exemplo.pt', phone: '962 884 170', address: 'Beco das Flores 6', postal: '3800-333', city: 'Aveiro' },
-    { name: 'Joana Freitas', email: 'joana.freitas@exemplo.pt', phone: '913 004 528', address: 'Rua da Estação 30', postal: '3750-309', city: 'Águeda' },
-    { name: 'Miguel Rocha', email: 'miguel.rocha@exemplo.pt', phone: '936 775 012', address: 'Avenida da Liberdade 88', postal: '3810-140', city: 'Aveiro' },
-    { name: 'Patrícia Melo', email: 'patricia.melo@exemplo.pt', phone: '968 339 470', address: 'Rua do Outeiro 15', postal: '3840-312', city: 'Vagos' }
+    { name: 'Cliente Exemplo 01', email: 'cliente01@exemplo.pt', phone: '900 000 001', address: 'Morada de exemplo 1', postal: '0000-001', city: 'Aveiro' },
+    { name: 'Cliente Exemplo 02', email: 'cliente02@exemplo.pt', phone: '900 000 002', address: 'Morada de exemplo 2', postal: '0000-002', city: 'Aveiro' },
+    { name: 'Cliente Exemplo 03', email: 'cliente03@exemplo.pt', phone: '900 000 003', address: 'Morada de exemplo 3', postal: '0000-003', city: 'Águeda' },
+    { name: 'Cliente Exemplo 04', email: 'cliente04@exemplo.pt', phone: '900 000 004', address: 'Morada de exemplo 4', postal: '0000-004', city: 'Estarreja' },
+    { name: 'Cliente Exemplo 05', email: 'cliente05@exemplo.pt', phone: '900 000 005', address: 'Morada de exemplo 5', postal: '0000-005', city: 'Aveiro' },
+    { name: 'Cliente Exemplo 06', email: 'cliente06@exemplo.pt', phone: '900 000 006', address: 'Morada de exemplo 6', postal: '0000-006', city: 'Mealhada' },
+    { name: 'Cliente Exemplo 07', email: 'cliente07@exemplo.pt', phone: '900 000 007', address: 'Morada de exemplo 7', postal: '0000-007', city: 'Anadia' },
+    { name: 'Cliente Exemplo 08', email: 'cliente08@exemplo.pt', phone: '900 000 008', address: 'Morada de exemplo 8', postal: '0000-008', city: 'Ílhavo' },
+    { name: 'Cliente Exemplo 09', email: 'cliente09@exemplo.pt', phone: '900 000 009', address: 'Morada de exemplo 9', postal: '0000-009', city: 'Aveiro' },
+    { name: 'Cliente Exemplo 10', email: 'cliente10@exemplo.pt', phone: '900 000 010', address: 'Morada de exemplo 10', postal: '0000-010', city: 'Águeda' },
+    { name: 'Cliente Exemplo 11', email: 'cliente11@exemplo.pt', phone: '900 000 011', address: 'Morada de exemplo 11', postal: '0000-011', city: 'Aveiro' },
+    { name: 'Cliente Exemplo 12', email: 'cliente12@exemplo.pt', phone: '900 000 012', address: 'Morada de exemplo 12', postal: '0000-012', city: 'Vagos' }
   ];
 
   const SEED_EXPENSES = [
@@ -200,68 +222,188 @@
     return orders;
   }
 
+  /* A dona NÃO nasce com uma palavra-passe publicada. A primeira pessoa a abrir
+     o painel define-a (claimOwner); a partir daí só essa palavra-passe entra. */
   function seedDatabase() {
+    const owner = {
+      id: 'u-owner',
+      name: 'Kikau',
+      email: 'kikau@kikaus.pt',
+      password: '',
+      role: 'dona',
+      createdAt: '2026-06-01'
+    };
     return {
-      version: 1,
+      version: 3,
       settings: {
         storeName: "Kikau's Retrosaria",
         shipping: 4.9,
         freeShippingFrom: 50,
         ownerEmail: 'kikau@kikaus.pt',
         ownerName: 'Kikau',
-        ownerPassword: hash('kikaus2026')
+        mustChangePassword: true
       },
-      users: [
-        { id: 'u-owner', name: 'Kikau', email: 'kikau@kikaus.pt', password: hash('kikaus2026'), role: 'dona', createdAt: '2026-06-01' },
-        { id: 'u-cliente', name: 'Ana Marques', email: 'ana.marques@exemplo.pt', password: hash('cliente123'), role: 'cliente', createdAt: '2026-07-12' }
-      ],
+      users: [owner],
       products: SEED_PRODUCTS.map(product => Object.assign({}, product, { createdAt: '2026-06-15' })),
       orders: buildSeedOrders(),
       expenses: SEED_EXPENSES.map(expense => Object.assign({}, expense)),
       counter: 55,
-      seeded: true
+      seeded: true,
+      secrets: { sessionKey: null } // criada de forma assíncrona no arranque
     };
   }
 
   /* ---------- leitura/escrita da base de dados ---------- */
   let db;
-  try {
-    const raw = readRaw(DB_KEY);
-    db = raw ? JSON.parse(raw) : seedDatabase();
-  } catch (error) {
-    db = seedDatabase();
-  }
-  if (!db || !Array.isArray(db.products)) db = seedDatabase();
+  let dbReady = false;
 
-  function save() {
-    try { writeRaw(DB_KEY, JSON.stringify(db)); } catch (error) { /* ignora */ }
-  }
-  save();
+  /* Empacota a password temporária e a chave de sessão para as mostrar uma só vez. */
+  let bootInfo = { tempPassword: null, sessionKey: null, migrated: false };
 
-  /* ---------- sessão ---------- */
-  function getSession() {
+  function loadFromStorage() {
     try {
-      const raw = readRaw(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      const raw = readRaw(DB_KEY);
+      if (!raw) return null;
+      const normalized = Sec.normalizeDatabase(JSON.parse(raw));
+      if (!normalized.ok) return null;
+      return normalized.value;
     } catch (error) {
       return null;
     }
   }
 
-  function setSession(session) {
-    if (session) writeRaw(SESSION_KEY, JSON.stringify(session));
-    else removeRaw(SESSION_KEY);
+  async function ensureSecrets(database) {
+    let changed = false;
+    if (!database.secrets) { database.secrets = {}; changed = true; }
+    if (!database.secrets.sessionKey) {
+      database.secrets.sessionKey = Sec.b64(Sec.randomBytes(32));
+      bootInfo.sessionKey = database.secrets.sessionKey;
+      changed = true;
+    }
+    if (changed) save();
   }
 
-  function currentUser() {
-    const session = getSession();
+  /* Marca as contas cujo hash antigo não pode ser convertido: pedem palavra-passe nova. */
+  async function resetUnsupportedHashes(database) {
+    let changed = false;
+    database.users = database.users.map(user => {
+      if (!user.password || user.password.startsWith('pbkdf2$')) return user;
+      changed = true;
+      return Object.assign({}, user, { password: '', needsPasswordReset: true });
+    });
+    if (changed) save();
+  }
+
+  /* Recupera dados da versão anterior (v2). Os hashes antigos nunca são
+     aceites em claro: a conta antiga é marcada para definir palavra-passe nova. */
+  async function migrateLegacy(data) {
+    const normalized = Sec.normalizeDatabase(data);
+    if (!normalized.ok) return null;
+    const migrated = normalized.value;
+    migrated.users = migrated.users.map(user => Object.assign({}, user, {
+      password: user.password.startsWith('pbkdf2$') ? user.password : '',
+      needsPasswordReset: !user.password.startsWith('pbkdf2$')
+    }));
+    migrated.seeded = false;
+    return migrated;
+  }
+
+  async function initDatabase() {
+    let database = loadFromStorage();
+    if (!database) {
+      const legacyRaw = readRaw(LEGACY_DB_KEY);
+      if (legacyRaw) {
+        try {
+          const legacy = await migrateLegacy(JSON.parse(legacyRaw));
+          if (legacy) {
+            database = legacy;
+            bootInfo.migrated = true;
+            removeRaw(LEGACY_DB_KEY);
+            removeRaw(LEGACY_SESSION_KEY);
+          }
+        } catch (error) { /* backup antigo ilegível: segue com demo */ }
+      }
+    }
+    const wasSeededInStorage = Boolean(database);
+    if (!database) database = seedDatabase();
+    db = database;
+    await ensureSecrets(db);
+    await resetUnsupportedHashes(db);
+    if (!Math.max(0, db.counter || 0)) db.counter = db.orders.length + 1;
+    dbReady = true;
+    save();
+    return { seeded: !wasSeededInStorage };
+  }
+
+  function save() {
+    try { writeRaw(DB_KEY, JSON.stringify(db)); } catch (error) { /* ignora */ }
+  }
+
+  async function ready() {
+    if (!dbReady) await initDatabase();
+    return db;
+  }
+
+  /* ---------- sessão assinada ---------- */
+  const SESSION_TTL = 8 * 60 * 60 * 1000; // 8 horas
+  let cachedSession = null;
+  let cachedToken = null;
+
+  async function setSession(payload) {
+    if (!payload) {
+      cachedSession = null;
+      cachedToken = null;
+      removeRaw(SESSION_KEY);
+      emit();
+      return;
+    }
+    const token = await Sec.SESSION.sign(payload, db.secrets.sessionKey);
+    cachedSession = payload;
+    cachedToken = token;
+    writeRaw(SESSION_KEY, token);
+    emit();
+  }
+
+  async function getSession() {
+    if (!db || !db.secrets || !db.secrets.sessionKey) return null;
+    const token = (canPersist ? readRaw(SESSION_KEY) : memory[SESSION_KEY]) || '';
+    if (!token) return null;
+    if (cachedSession && token === cachedToken) {
+      if (cachedSession.mode === 'session' && cachedSession.exp && Date.now() > cachedSession.exp) {
+        return null;
+      }
+      return cachedSession;
+    }
+    const payload = await Sec.SESSION.verify(token, db.secrets.sessionKey);
+    if (!payload) return null;
+    if (payload.mode === 'session' && payload.exp && Date.now() > payload.exp) return null;
+    cachedSession = payload;
+    cachedToken = token;
+    return payload;
+  }
+
+  async function currentUser() {
+    if (!db) return null;
+    const session = await getSession();
     if (!session) return null;
-    return db.users.find(user => user.id === session.userId) || null;
+    const user = db.users.find(item => item.id === session.userId) || null;
+    if (!user) return null;
+    /* Donas ainda sem palavra-passe definitiva ficam presas ao ecrã de configuração. */
+    if (user.role === 'dona' && db.settings.mustChangePassword) {
+      return Object.assign({}, user, { passwordSetupRequired: true });
+    }
+    return user;
   }
 
   function publicUser(user) {
     if (!user) return null;
-    return { id: user.id, name: user.name, email: user.email, role: user.role };
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      passwordSetupRequired: Boolean(user.passwordSetupRequired)
+    };
   }
 
   /* ---------- carrinho ---------- */
@@ -313,20 +455,24 @@
   function saveProduct(data) {
     if (data.id && productById(data.id)) {
       const product = productById(data.id);
-      Object.assign(product, data, { price: round(data.price), cost: round(data.cost), stock: Math.max(0, parseInt(data.stock, 10) || 0) });
+      Object.assign(product, data, {
+        price: round(data.price), cost: round(data.cost),
+        stock: Math.max(0, parseInt(data.stock, 10) || 0),
+        img: /^(assets|https?:\/\/)[A-Za-z0-9._/:%?&=+-]*$/.test(String(data.img || '')) ? data.img : IMAGES[0]
+      });
       save(); emit();
       return product;
     }
     const product = {
       id: uid('p-'),
-      name: String(data.name || 'Novo produto').trim(),
+      name: String(data.name || 'Novo produto').trim().slice(0, 120) || 'Novo produto',
       category: data.category || 'linhas',
       price: round(data.price),
       cost: round(data.cost),
       stock: Math.max(0, parseInt(data.stock, 10) || 0),
-      img: data.img || IMAGES[0],
-      tags: Array.isArray(data.tags) ? data.tags : String(data.tags || '').split(',').map(tag => tag.trim()).filter(Boolean),
-      desc: data.desc || '',
+      img: /^(assets|https?:\/\/)[A-Za-z0-9._/:%?&=+-]*$/.test(String(data.img || '')) ? data.img : IMAGES[0],
+      tags: Array.isArray(data.tags) ? data.tags.slice(0, 12) : String(data.tags || '').split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 12),
+      desc: String(data.desc || '').slice(0, 800),
       active: data.active !== false,
       featured: Boolean(data.featured),
       createdAt: todayISO()
@@ -398,12 +544,26 @@
   }
 
   /* ---------- encomendas ---------- */
+  /* Data inválida nunca rebenta a ordenação (antes: DoS com date:null). */
   function orderList() {
-    return db.orders.slice().sort((a, b) => b.date.localeCompare(a.date) || b.ref.localeCompare(a.ref));
+    return db.orders.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.ref || '').localeCompare(String(a.ref || '')));
   }
 
   function orderByRef(ref) {
     return db.orders.find(order => order.ref === ref || order.id === ref) || null;
+  }
+
+  /* Confirmação pública: um link de encomenda só funciona para quem o recebeu
+     (a sessão aberta pertence ao email da compra) ou para a dona. */
+  async function orderByRefForViewer(ref) {
+    const order = orderByRef(ref);
+    if (!order) return { order: null, allowed: false, reason: 'missing' };
+    const user = await currentUser();
+    if (user && user.role === 'dona') return { order, allowed: true, owner: true };
+    if (user && String(user.email).toLowerCase() === String(order.customer.email).toLowerCase()) {
+      return { order, allowed: true, owner: false };
+    }
+    return { order: null, allowed: false, reason: 'forbidden' };
   }
 
   const PAYMENT_LABELS = { pendente: 'Pendente', pago: 'Pago', reembolsado: 'Reembolsado' };
@@ -437,12 +597,12 @@
       date: todayISO(),
       createdAt: new Date().toISOString(),
       customer: {
-        name: payload.name,
-        email: payload.email,
-        phone: payload.phone,
-        address: payload.address,
-        postal: payload.postal,
-        city: payload.city
+        name: String(payload.name || '').slice(0, 120),
+        email: String(payload.email || '').slice(0, 120),
+        phone: String(payload.phone || '').slice(0, 40),
+        address: String(payload.address || '').slice(0, 200),
+        postal: String(payload.postal || '').slice(0, 20),
+        city: String(payload.city || '').slice(0, 80)
       },
       items,
       subtotal: totals.subtotal,
@@ -450,8 +610,8 @@
       total: totals.total,
       status: 'nova',
       payment: payload.paymentMethod === 'Pagamento na entrega' ? 'pendente' : 'pago',
-      paymentMethod: payload.paymentMethod,
-      notes: payload.notes || '',
+      paymentMethod: String(payload.paymentMethod || 'MB Way').slice(0, 40),
+      notes: String(payload.notes || '').slice(0, 500),
       channel: 'online'
     };
     db.orders.unshift(order);
@@ -468,7 +628,10 @@
   function updateOrder(ref, patch) {
     const order = db.orders.find(item => item.ref === ref || item.id === ref);
     if (!order) return null;
-    Object.assign(order, patch);
+    const cleaned = {};
+    if (STATUSES.indexOf(patch.status) >= 0) cleaned.status = patch.status;
+    if (['pendente', 'pago', 'reembolsado'].indexOf(patch.payment) >= 0) cleaned.payment = patch.payment;
+    Object.assign(order, cleaned);
     save(); emit();
     return order;
   }
@@ -480,25 +643,27 @@
 
   /* ---------- gastos ---------- */
   const EXPENSE_CATEGORIES = ['Compras a fornecedores', 'Embalagens', 'Transportes e portes', 'Marketing', 'Feiras e eventos', 'Equipamento', 'Taxas e comissões', 'Outros'];
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const NUMBER = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
   function expenseList() {
-    return db.expenses.slice().sort((a, b) => b.date.localeCompare(a.date));
+    return db.expenses.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }
 
   function saveExpense(data) {
+    const safe = {
+      date: DATE_RE.test(String(data.date || '')) ? data.date : todayISO(),
+      description: String(data.description || 'Gasto').trim().slice(0, 200),
+      category: EXPENSE_CATEGORIES.indexOf(data.category) >= 0 ? data.category : 'Outros',
+      amount: Math.max(0, round(NUMBER(data.amount)))
+    };
     if (data.id && db.expenses.some(expense => expense.id === data.id)) {
       const expense = db.expenses.find(item => item.id === data.id);
-      Object.assign(expense, data, { amount: round(data.amount) });
+      Object.assign(expense, safe);
       save(); emit();
       return expense;
     }
-    const expense = {
-      id: uid('e-'),
-      date: data.date || todayISO(),
-      description: String(data.description || 'Gasto').trim(),
-      category: data.category || 'Outros',
-      amount: round(data.amount)
-    };
+    const expense = Object.assign({ id: uid('e-') }, safe);
     db.expenses.unshift(expense);
     save(); emit();
     return expense;
@@ -509,16 +674,18 @@
     save(); emit();
   }
 
-  /* ---------- números ---------- */
+  /* ---------- números (tolerantes a campos inválidos) ---------- */
+  function orderTotal(order) { return Math.max(0, NUMBER(order.total)); }
+
   function stats() {
     const valid = db.orders.filter(order => order.status !== 'cancelada');
-    const revenue = round(valid.reduce((sum, order) => sum + order.total, 0));
-    const cogs = round(valid.reduce((sum, order) => sum + order.items.reduce((inner, item) => inner + (item.cost || 0) * item.qty, 0), 0));
-    const expenses = round(db.expenses.reduce((sum, expense) => sum + expense.amount, 0));
+    const revenue = round(valid.reduce((sum, order) => sum + orderTotal(order), 0));
+    const cogs = round(valid.reduce((sum, order) => sum + (Array.isArray(order.items) ? order.items : []).reduce((inner, item) => inner + Math.max(0, NUMBER(item.cost)) * Math.max(0, NUMBER(item.qty)), 0), 0));
+    const expenses = round(db.expenses.reduce((sum, expense) => sum + Math.max(0, NUMBER(expense.amount)), 0));
     const gross = round(revenue - cogs);
     const net = round(gross - expenses);
     const pending = db.orders.filter(order => order.status === 'nova' || order.status === 'em preparação').length;
-    const units = valid.reduce((sum, order) => sum + order.items.reduce((inner, item) => inner + item.qty, 0), 0);
+    const units = valid.reduce((sum, order) => sum + (Array.isArray(order.items) ? order.items : []).reduce((inner, item) => inner + Math.max(0, NUMBER(item.qty)), 0), 0);
     return {
       revenue,
       cogs,
@@ -534,15 +701,15 @@
   }
 
   function monthSeries(months) {
-    const count = months || 6;
+    const count = Math.max(1, Math.min(36, parseInt(months, 10) || 6));
     const out = [];
     const now = new Date();
     for (let i = count - 1; i >= 0; i -= 1) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const orders = db.orders.filter(order => order.status !== 'cancelada' && String(order.date).startsWith(key));
-      const revenue = round(orders.reduce((sum, order) => sum + order.total, 0));
-      const expenses = round(db.expenses.filter(expense => String(expense.date).startsWith(key)).reduce((sum, expense) => sum + expense.amount, 0));
+      const orders = db.orders.filter(order => order.status !== 'cancelada' && String(order.date || '').startsWith(key));
+      const revenue = round(orders.reduce((sum, order) => sum + orderTotal(order), 0));
+      const expenses = round(db.expenses.filter(expense => String(expense.date || '').startsWith(key)).reduce((sum, expense) => sum + Math.max(0, NUMBER(expense.amount)), 0));
       out.push({
         key,
         label: d.toLocaleDateString('pt-PT', { month: 'short' }).replace('.', ''),
@@ -558,10 +725,10 @@
   function topProducts(limit) {
     const map = new Map();
     db.orders.filter(order => order.status !== 'cancelada').forEach(order => {
-      order.items.forEach(item => {
+      (Array.isArray(order.items) ? order.items : []).forEach(item => {
         const entry = map.get(item.productId) || { name: item.name, qty: 0, revenue: 0 };
-        entry.qty += item.qty;
-        entry.revenue = round(entry.revenue + item.price * item.qty);
+        entry.qty += Math.max(0, NUMBER(item.qty));
+        entry.revenue = round(entry.revenue + Math.max(0, NUMBER(item.price)) * Math.max(0, NUMBER(item.qty)));
         map.set(item.productId, entry);
       });
     });
@@ -569,58 +736,102 @@
   }
 
   /* ---------- autenticação ---------- */
-  function login(email, password) {
+  const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  async function login(email, password) {
     const clean = String(email || '').trim().toLowerCase();
-    const user = db.users.find(item => item.email.toLowerCase() === clean);
-    if (!user) return { ok: false, error: 'Não encontrámos nenhuma conta com este email.' };
-    if (user.password !== hash(password)) return { ok: false, error: 'A palavra-passe não está correta.' };
-    setSession({ userId: user.id, role: user.role, since: Date.now() });
-    emit();
+    const user = db.users.find(item => String(item.email).toLowerCase() === clean);
+    if (!user || !user.password || !user.password.startsWith('pbkdf2$')) {
+      // mesma latência de uma verificação real: não revela se o email existe
+      await sleep(160);
+      return { ok: false, error: 'Email ou palavra-passe incorretos.' };
+    }
+    const ok = await Sec.PASSWORD.verify(password, user.password);
+    if (!ok) {
+      await sleep(120);
+      return { ok: false, error: 'Email ou palavra-passe incorretos.' };
+    }
+    await setSession({ userId: user.id, role: user.role, mode: 'session', since: Date.now(), exp: Date.now() + SESSION_TTL });
     return { ok: true, user: publicUser(user) };
   }
 
-  function register(data) {
+  async function ownerNeedsSetup() {
+    const owner = db.users.find(user => user.role === 'dona');
+    return !owner || !owner.password || (Boolean(db.settings.mustChangePassword) && !owner.password);
+  }
+
+  /* Primeira configuração da dona: define a palavra-passe antes de qualquer acesso. */
+  async function claimOwner(email, password) {
+    if (String(password || '').length < 8) return { ok: false, error: 'A palavra-passe precisa de pelo menos 8 caracteres.' };
+    const owner = db.users.find(user => user.role === 'dona');
+    if (!owner) return { ok: false, error: 'Conta da dona não encontrada.' };
+    if (owner.password) return { ok: false, error: 'Esta conta já tem palavra-passe. Entre normalmente.' };
+    const clean = String(email || '').trim().toLowerCase();
+    if (clean && clean !== String(owner.email).toLowerCase()) {
+      return { ok: false, error: 'Este não é o email associado à loja.' };
+    }
+    owner.password = await Sec.PASSWORD.create(password);
+    db.settings.mustChangePassword = false;
+    save();
+    await setSession({ userId: owner.id, role: owner.role, mode: 'session', since: Date.now(), exp: Date.now() + SESSION_TTL });
+    return { ok: true, user: publicUser(owner) };
+  }
+
+  async function register(data) {
     const email = String(data.email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Escreva um email válido.' };
-    if (db.users.some(user => user.email.toLowerCase() === email)) return { ok: false, error: 'Já existe uma conta com este email.' };
-    if (String(data.password || '').length < 6) return { ok: false, error: 'A palavra-passe precisa de pelo menos 6 caracteres.' };
-    const user = { id: uid('u-'), name: String(data.name || '').trim() || 'Cliente', email, password: hash(data.password), role: 'cliente', createdAt: todayISO() };
+    if (!EMAIL_RE.test(email)) return { ok: false, error: 'Escreva um email válido.' };
+    if (db.users.some(user => String(user.email).toLowerCase() === email)) return { ok: false, error: 'Já existe uma conta com este email.' };
+    if (String(data.password || '').length < 8) return { ok: false, error: 'A palavra-passe precisa de pelo menos 8 caracteres.' };
+    const password = await Sec.PASSWORD.create(data.password);
+    const user = {
+      id: uid('u-'),
+      name: String(data.name || '').trim().slice(0, 80) || 'Cliente',
+      email,
+      password,
+      role: 'cliente',
+      createdAt: todayISO()
+    };
     db.users.push(user);
     save();
-    setSession({ userId: user.id, role: user.role, since: Date.now() });
-    emit();
+    await setSession({ userId: user.id, role: user.role, mode: 'session', since: Date.now(), exp: Date.now() + SESSION_TTL });
     return { ok: true, user: publicUser(user) };
   }
 
-  function logout() {
-    setSession(null);
-    emit();
+  async function logout() {
+    await setSession(null);
   }
 
-  function isOwner() {
-    const user = currentUser();
+  async function isDona() {
+    const user = await currentUser();
     return Boolean(user && user.role === 'dona');
   }
 
-  function changePassword(current, next) {
-    const user = currentUser();
-    if (!user) return { ok: false, error: 'Precisa de ter sessão iniciada.' };
-    if (user.password !== hash(current)) return { ok: false, error: 'A palavra-passe atual não está correta.' };
-    if (String(next || '').length < 6) return { ok: false, error: 'A nova palavra-passe precisa de pelo menos 6 caracteres.' };
-    user.password = hash(next);
-    if (db.settings.ownerEmail && user.role === 'dona') db.settings.ownerPassword = user.password;
+  async function changePassword(current, next) {
+    const user = await currentUser();
+    if (!user || user.passwordSetupRequired) return { ok: false, error: 'Precisa de ter sessão iniciada.' };
+    if (String(next || '').length < 8) return { ok: false, error: 'A nova palavra-passe precisa de pelo menos 8 caracteres.' };
+    const ok = await Sec.PASSWORD.verify(current, user.password);
+    if (!ok) return { ok: false, error: 'A palavra-passe atual não está correta.' };
+    const record = db.users.find(item => item.id === user.id);
+    if (!record) return { ok: false, error: 'Conta não encontrada.' };
+    record.password = await Sec.PASSWORD.create(next);
+    if (record.role === 'dona') db.settings.mustChangePassword = false;
     save(); emit();
     return { ok: true };
   }
 
-  function updateProfile(name, email) {
-    const user = currentUser();
+  async function updateProfile(name, email) {
+    const user = await currentUser();
     if (!user) return { ok: false, error: 'Precisa de ter sessão iniciada.' };
     const clean = String(email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return { ok: false, error: 'Escreva um email válido.' };
+    if (!EMAIL_RE.test(clean)) return { ok: false, error: 'Escreva um email válido.' };
     if (db.users.some(item => item.id !== user.id && item.email.toLowerCase() === clean)) return { ok: false, error: 'Este email já está a ser usado.' };
-    user.name = String(name || '').trim() || user.name;
-    user.email = clean;
+    const record = db.users.find(item => item.id === user.id);
+    if (!record) return { ok: false, error: 'Conta não encontrada.' };
+    record.name = String(name || '').trim().slice(0, 80) || record.name;
+    record.email = clean;
     save(); emit();
     return { ok: true };
   }
@@ -629,27 +840,47 @@
   function settings() { return db.settings; }
 
   function saveSettings(patch) {
-    Object.assign(db.settings, patch);
-    db.settings.shipping = round(db.settings.shipping);
-    db.settings.freeShippingFrom = round(db.settings.freeShippingFrom);
+    Object.assign(db.settings, {
+      storeName: String(patch.storeName || '').slice(0, 80) || 'Kikau’s Retrosaria',
+      ownerEmail: String(patch.ownerEmail || '').slice(0, 120),
+      shipping: Math.max(0, round(NUMBER(patch.shipping))),
+      freeShippingFrom: Math.max(0, round(NUMBER(patch.freeShippingFrom)))
+    });
     save(); emit();
     return db.settings;
   }
 
+  /* O export deixa de fora users/passwords/settings internas. */
   function exportData() {
-    return JSON.stringify({ settings: db.settings, users: db.users, products: db.products, orders: db.orders, expenses: db.expenses, counter: db.counter }, null, 2);
+    return JSON.stringify({
+      version: 3,
+      settings: { storeName: db.settings.storeName, shipping: db.settings.shipping, freeShippingFrom: db.settings.freeShippingFrom },
+      products: db.products,
+      orders: db.orders,
+      expenses: db.expenses,
+      counter: db.counter
+    }, null, 2);
   }
 
-  function importData(text) {
+  async function importData(text) {
+    const user = await currentUser();
+    if (!user || user.role !== 'dona' || user.passwordSetupRequired) {
+      return { ok: false, error: 'Só a dona com sessão iniciada pode importar cópias.' };
+    }
     try {
       const parsed = JSON.parse(text);
-      if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) return { ok: false, error: 'O ficheiro não parece ser uma cópia de segurança da loja.' };
-      db.settings = parsed.settings || db.settings;
-      db.users = Array.isArray(parsed.users) ? parsed.users : db.users;
-      db.products = parsed.products;
-      db.orders = parsed.orders;
-      db.expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
-      db.counter = parsed.counter || db.orders.length + 1;
+      const normalized = Sec.normalizeDatabase(parsed);
+      if (!normalized.ok) return { ok: false, error: normalized.error };
+      const value = normalized.value;
+      // dados importados não podem trazer contas/sessões nem chaves
+      db.products = value.products;
+      db.orders = value.orders;
+      db.expenses = value.expenses;
+      db.settings.storeName = value.settings.storeName;
+      db.settings.ownerEmail = value.settings.ownerEmail || db.settings.ownerEmail;
+      db.settings.shipping = value.settings.shipping;
+      db.settings.freeShippingFrom = value.settings.freeShippingFrom;
+      db.counter = Math.max(value.counter, db.orders.length + 1);
       save(); emit();
       return { ok: true };
     } catch (error) {
@@ -657,17 +888,22 @@
     }
   }
 
-  function resetDemo() {
+  async function resetDemo() {
     db = seedDatabase();
-    save();
+    await ensureSecrets(db);
     cart = [];
     saveCart();
+    save();
+    await setSession(null);
     emit();
+    return bootInfo;
   }
 
   window.Kikaus = {
     persistent: canPersist,
-    money, round, escape, hash, fmtDate, todayISO, uid,
+    ready,
+    bootInfo: () => bootInfo,
+    money, round, escape, fmtDate, todayISO, uid,
     CATEGORIES, STATUSES, STATUS_LABELS, PAYMENT_LABELS, EXPENSE_CATEGORIES, IMAGES,
     settings, saveSettings,
     products: { list: productList, get: productById, save: saveProduct, remove: removeProduct },
@@ -675,9 +911,13 @@
       items: cartItems, add: addToCart, setQty: setCartQty, remove: removeFromCart,
       clear: clearCart, count: cartCount, totals: cartTotals
     },
-    orders: { list: orderList, get: orderByRef, create: createOrder, update: updateOrder, remove: removeOrder },
+    orders: { list: orderList, get: orderByRef, view: orderByRefForViewer, create: createOrder, update: updateOrder, remove: removeOrder },
     expenses: { list: expenseList, save: saveExpense, remove: removeExpense },
-    auth: { current: () => publicUser(currentUser()), login, register, logout, isOwner, changePassword, updateProfile },
+    auth: {
+      current: () => currentUser().then(publicUser),
+      login, register, logout, isDona, changePassword, updateProfile,
+      needsOwnerSetup: ownerNeedsSetup, claimOwner
+    },
     stats, monthSeries, topProducts,
     exportData, importData, resetDemo,
     onChange

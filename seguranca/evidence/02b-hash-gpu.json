@@ -1,0 +1,27 @@
+{
+  "attack": "password-hash-gpu-estimate",
+  "workload": "varrer 2^32 valores do hash djb2-xor de 32 bits",
+  "measured": {
+    "found": 124149773,
+    "target": "k24v4zn",
+    "tried": 400000000,
+    "seconds": 19.5,
+    "rate": 20513312,
+    "full_space_seconds": 209
+  },
+  "findings": [
+    {
+      "id": "F2.5",
+      "title": "Espaço de hash exequível por força bruta",
+      "detail": "A versão nativa (equivalente ao que uma GPU faz com milhares de threads) corre 20513312 hashes/s. O espaço completo de 2^32 fica em 0.06 h numa máquina; numa GPU de consumo é uma questão de minutos. Qualquer palavra-passe de 6-8 caracteres é recuperável.",
+      "evidence": {
+        "found": 124149773,
+        "target": "k24v4zn",
+        "tried": 400000000,
+        "seconds": 19.5,
+        "rate": 20513312,
+        "full_space_seconds": 209
+      }
+    }
+  ]
+}
