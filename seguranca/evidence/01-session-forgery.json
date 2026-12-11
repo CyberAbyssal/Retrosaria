@@ -18,7 +18,7 @@
       "detail": "Definir localStorage[\"kikaus.session.v2\"] = {\"userId\":\"u-owner\",\"role\":\"dona\"} e abrir admin.html revela o painel completo: receita, lucro, encomendas e dados de clientes. Nenhuma palavra-passe foi usada.",
       "evidence": {
         "sessionKey": "kikaus.session.v2",
-        "forgedValue": "{\"userId\":\"u-owner\",\"role\":\"dona\",\"since\":1796992630764}",
+        "forgedValue": "{\"userId\":\"u-owner\",\"role\":\"dona\",\"since\":1796992724206}",
         "gateHidden": true,
         "panelVisible": true,
         "panelHeading": "Olá, Kikau."

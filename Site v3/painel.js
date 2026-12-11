@@ -11,6 +11,7 @@
   const $$ = (selector, scope) => [...(scope || document).querySelectorAll(selector)];
   const money = S.money;
   const esc = S.escape;
+  const safe = window.KikausSecurity ? window.KikausSecurity.sanitizeHtml : (html => html);
   const icon = (name, cls) => '<svg class="icon ' + (cls || '') + '" aria-hidden="true"><use href="#icon-' + name + '"/></svg>';
 
   const gate = $('#admin-gate');
@@ -73,19 +74,15 @@
           '<button class="button button-primary" type="submit" style="width:100%">Entrar no painel ' + icon('arrow') + '</button>' +
           '<p class="form-message is-error" id="gate-message" hidden></p>' +
         '</form>' +
-        '<div class="demo-box"><span>Acesso de demonstração</span>' +
-          '<code>kikau@kikaus.pt<br>kikaus2026</code>' +
-          '<button class="button button-outline" type="button" id="gate-demo" style="min-height:38px;padding:7px 12px;font-size:11px">Entrar com estes dados</button>' +
-        '</div>' +
+        '<div class="notice notice-info" style="margin-top:16px"><span>Esta é uma demonstração guardada neste navegador. A palavra-passe da dona não vem publicada: define-se no primeiro acesso.</span></div>' +
         '<p class="gate-back"><a class="link-quiet" href="index.html">← Voltar ao site</a></p>' +
       '</div>';
 
-    const form = $('#gate-form');
-    form.addEventListener('submit', event => {
+    $('#gate-form').addEventListener('submit', async event => {
       event.preventDefault();
-      const data = new FormData(form);
-      const result = S.auth.login(data.get('email'), data.get('password'));
+      const data = new FormData(event.target);
       const message = $('#gate-message');
+      const result = await S.auth.login(data.get('email'), data.get('password'));
       if (!result.ok) {
         message.textContent = result.error;
         message.hidden = false;
@@ -94,36 +91,81 @@
       if (result.user.role !== 'dona') {
         message.textContent = 'Esta conta é de cliente. Entre com a conta da dona da loja.';
         message.hidden = false;
-        S.auth.logout();
+        await S.auth.logout();
+        return;
+      }
+      if (result.user.passwordSetupRequired) {
+        message.textContent = 'A loja ainda não tem palavra-passe definida. Use “Primeiro acesso”.';
+        message.hidden = false;
         return;
       }
       message.hidden = true;
-      bootPanel();
-    });
-
-    $('#gate-demo').addEventListener('click', () => {
-      const result = S.auth.login('kikau@kikaus.pt', 'kikaus2026');
-      if (result.ok) bootPanel();
+      await bootPanel();
     });
   }
 
-  function bootPanel() {
-    const user = S.auth.current();
+  /* Primeiro acesso: cria a palavra-passe da dona (não há password publicada). */
+  function renderClaim() {
+    if (!gate) return;
+    gate.innerHTML = '' +
+      '<div class="gate-card">' +
+        '<div class="gate-mark">' + icon('needle') + '</div>' +
+        '<p class="eyebrow" style="margin-top:14px">PRIMEIRO ACESSO</p>' +
+        '<h1>Definir palavra-passe</h1>' +
+        '<p>Esta loja ainda não tem palavra-passe da dona. Escolha uma agora (mínimo 8 caracteres). Só quem a souber entra no painel a partir daqui.</p>' +
+        '<form id="claim-form" novalidate>' +
+          '<div class="field" style="margin-bottom:12px"><label for="claim-email">Email da loja</label><input id="claim-email" name="email" type="email" value="kikau@kikaus.pt" autocomplete="username" required></div>' +
+          '<div class="field" style="margin-bottom:12px"><label for="claim-password">Nova palavra-passe</label><input id="claim-password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>' +
+          '<div class="field" style="margin-bottom:14px"><label for="claim-password2">Repetir palavra-passe</label><input id="claim-password2" name="password2" type="password" autocomplete="new-password" minlength="8" required></div>' +
+          '<button class="button button-primary" type="submit" style="width:100%">Guardar e entrar ' + icon('arrow') + '</button>' +
+          '<p class="form-message is-error" id="claim-message" hidden></p>' +
+        '</form>' +
+        '<p class="gate-back"><a class="link-quiet" href="index.html">← Voltar ao site</a></p>' +
+      '</div>';
+
+    $('#claim-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      const message = $('#claim-message');
+      if (data.get('password') !== data.get('password2')) {
+        message.textContent = 'As palavras-passe não coincidem.';
+        message.hidden = false;
+        return;
+      }
+      const result = await S.auth.claimOwner(data.get('email'), data.get('password'));
+      if (!result.ok) {
+        message.textContent = result.error;
+        message.hidden = false;
+        return;
+      }
+      await bootPanel();
+    });
+  }
+
+  async function bootPanel() {
+    const user = await S.auth.current();
     if (!user || user.role !== 'dona') {
       if (gate) gate.hidden = false;
       if (app) app.hidden = true;
-      renderGate();
+      if (await S.auth.needsOwnerSetup()) renderClaim();
+      else renderGate();
+      return;
+    }
+    if (user.passwordSetupRequired) {
+      if (gate) gate.hidden = false;
+      if (app) app.hidden = true;
+      renderClaim();
       return;
     }
     if (gate) gate.hidden = true;
     if (app) app.hidden = false;
-    renderShell();
+    await renderShell();
     renderTab();
   }
 
   /* ---------------- estrutura ---------------- */
-  function renderShell() {
-    const user = S.auth.current() || { name: 'Kikau', email: '' };
+  async function renderShell() {
+    const user = (await S.auth.current()) || { name: 'Kikau', email: '' };
     const pending = S.orders.list().filter(order => order.status === 'nova').length;
     const initials = user.name.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
     const tabs = [
@@ -175,7 +217,7 @@
     if (state.tab === 'produtos') renderProducts(main);
     else if (state.tab === 'encomendas') renderOrders(main);
     else if (state.tab === 'gastos') renderExpenses(main);
-    else if (state.tab === 'definicoes') renderSettings(main);
+    else if (state.tab === 'definicoes') renderSettings(main).catch(error => console.error(error));
     else renderOverview(main);
   }
 
@@ -227,7 +269,7 @@
     const top = S.topProducts(5);
     const maxTop = top.length ? top[0].qty : 1;
 
-    main.innerHTML = '' +
+    main.innerHTML = safe('' +
       '<div class="kpi-grid">' +
         '<div class="kpi"><span class="kpi-label">' + icon('spool') + 'Receita total</span><span class="kpi-value">' + money(stats.revenue) + '</span><span class="kpi-note">' + stats.orders + ' encomendas válidas</span></div>' +
         '<div class="kpi"><span class="kpi-label">' + icon('flower') + 'Lucro bruto</span><span class="kpi-value">' + money(stats.gross) + '</span><span class="kpi-note">Margem de ' + stats.margin + '% sobre a receita</span></div>' +
@@ -262,7 +304,7 @@
             '<div style="height:5px;border-radius:3px;background:#eceee0"><div style="height:5px;border-radius:3px;background:#8d9b74;width:' + Math.round((item.qty / maxTop) * 100) + '%"></div></div></div>'
           ).join('') : '<p class="cell-muted">Ainda sem vendas registadas.</p>') +
         '</div>' +
-      '</div>';
+      '</div>');
 
     $$('[data-order-view]', main).forEach(button => button.addEventListener('click', () => openOrder(button.getAttribute('data-order-view'))));
     $$('[data-jump]', main).forEach(button => button.addEventListener('click', () => {
@@ -276,7 +318,7 @@
   function renderProducts(main) {
     const query = state.productQuery;
     const products = S.products.list({ includeHidden: true, query });
-    main.innerHTML = '' +
+    main.innerHTML = safe('' +
       '<div class="panel-card"><div class="panel-card-head">' +
         '<div><h2>Produtos</h2><p>' + S.products.list({ includeHidden: true }).length + ' artigos no catálogo · ' + S.products.list().length + ' visíveis na loja</p></div>' +
         '<div style="display:flex;gap:9px;flex-wrap:wrap">' +
@@ -298,13 +340,13 @@
             '<td class="' + (product.stock <= 3 ? 'stock-low' : '') + '">' + product.stock + '</td>' +
             '<td>' + (product.active === false ? '<span class="tag-mini">Oculto</span>' : (product.featured ? '<span class="tag-mini">Destaque</span>' : '<span class="tag-mini">Visível</span>')) + '</td>' +
             '<td class="cell-actions">' +
-              '<button class="mini-btn" type="button" data-product-edit="' + product.id + '" aria-label="Editar" title="Editar">' + icon('pencil') + '</button>' +
-              '<button class="mini-btn is-danger" type="button" data-product-delete="' + product.id + '" aria-label="Eliminar" title="Eliminar">' + icon('trash') + '</button>' +
+              '<button class="mini-btn" type="button" data-product-edit="' + esc(product.id) + '" aria-label="Editar" title="Editar">' + icon('pencil') + '</button>' +
+              '<button class="mini-btn is-danger" type="button" data-product-delete="' + esc(product.id) + '" aria-label="Eliminar" title="Eliminar">' + icon('trash') + '</button>' +
             '</td>' +
           '</tr>';
         }).join('') + '</tbody></table></div>'
         : '<p class="cell-muted" style="padding-block:16px">Não há produtos com esse nome.</p>') +
-      '</div>';
+      '</div>');
 
     const search = $('#product-search');
     if (search) {
@@ -318,7 +360,7 @@
     }
     $('#new-product').addEventListener('click', () => openProductForm(null));
     $$('[data-product-edit]', main).forEach(button => button.addEventListener('click', () => openProductForm(button.getAttribute('data-product-edit'))));
-    $$('[data-product-delete]', main).forEach(button => button.addEventListener('click', () => {
+    $$('[data-product-delete]', main).forEach(button => button.addEventListener('click', async () => {
       const product = S.products.get(button.getAttribute('data-product-delete'));
       if (!product) return;
       if (window.confirm('Eliminar “' + product.name + '” do catálogo? Esta ação não pode ser anulada.')) {
@@ -343,9 +385,9 @@
         '<div class="form-grid">' +
           '<div class="field is-wide"><label for="pf-name">Nome do produto</label><input id="pf-name" name="name" required value="' + esc(product ? product.name : '') + '" placeholder="Ex.: Novelos de algodão&quot;Aveiro&quot;"></div>' +
           '<div class="field"><label for="pf-category">Categoria</label><select id="pf-category" name="category">' + categories + '</select></div>' +
-          '<div class="field"><label for="pf-stock">Stock</label><input id="pf-stock" name="stock" type="number" min="0" step="1" value="' + (product ? product.stock : 10) + '"></div>' +
-          '<div class="field"><label for="pf-price">Preço de venda (€)</label><input id="pf-price" name="price" type="number" min="0" step="0.05" required value="' + (product ? product.price : '') + '" placeholder="14.90"></div>' +
-          '<div class="field"><label for="pf-cost">Custo de compra (€)</label><input id="pf-cost" name="cost" type="number" min="0" step="0.05" value="' + (product ? product.cost : '') + '" placeholder="7.40"><span class="field-help">Para calcular o lucro de cada venda.</span></div>' +
+          '<div class="field"><label for="pf-stock">Stock</label><input id="pf-stock" name="stock" type="number" min="0" step="1" value="' + (product ? Math.max(0, parseInt(product.stock, 10) || 0) : 10) + '"></div>' +
+          '<div class="field"><label for="pf-price">Preço de venda (€)</label><input id="pf-price" name="price" type="number" min="0" step="0.05" required value="' + (product ? Number(product.price) || 0 : '') + '" placeholder="14.90"></div>' +
+          '<div class="field"><label for="pf-cost">Custo de compra (€)</label><input id="pf-cost" name="cost" type="number" min="0" step="0.05" value="' + (product ? Number(product.cost) || 0 : '') + '" placeholder="7.40"><span class="field-help">Para calcular o lucro de cada venda.</span></div>' +
           '<div class="field is-wide"><label for="pf-desc">Descrição</label><textarea id="pf-desc" name="desc" placeholder="Conte a história deste artigo...">' + esc(product ? product.desc : '') + '</textarea></div>' +
           '<div class="field is-wide"><label for="pf-tags">Etiquetas (separadas por vírgula)</label><input id="pf-tags" name="tags" value="' + esc(product ? (product.tags || []).join(', ') : '') + '" placeholder="Algodão, 100 g"></div>' +
           '<div class="field is-wide"><label for="pf-img">Imagem</label><select id="pf-img-select">' + imageOptions + '</select><input id="pf-img" name="img" style="margin-top:7px" value="' + esc(product ? product.img : S.IMAGES[0]) + '" placeholder="assets/minha-foto.webp"><span class="field-help">Escolha uma das imagens ou escreva o caminho de outra (ex.: assets/foto.webp).</span></div>' +
@@ -363,7 +405,7 @@
     if (product) select.value = product.img;
     select.addEventListener('change', () => { text.value = select.value; });
 
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
       const data = new FormData(form);
       const name = String(data.get('name') || '').trim();
@@ -386,7 +428,7 @@
       });
       closeModal();
       toast(product ? 'Produto atualizado.' : 'Produto adicionado à loja.');
-      renderShell();
+      await renderShell();
       state.tab = 'produtos';
       renderTab();
     });
@@ -403,7 +445,7 @@
     });
     const total = orders.filter(order => order.status !== 'cancelada').reduce((sum, order) => sum + order.total, 0);
 
-    main.innerHTML = '' +
+    main.innerHTML = safe('' +
       '<div class="panel-card"><div class="panel-card-head">' +
         '<div><h2>Encomendas</h2><p>' + orders.length + ' em vista · ' + money(total) + ' de receita</p></div>' +
         '<span class="inline-search">' + icon('search') + '<input type="search" id="order-search" placeholder="Nº, cliente, cidade" value="' + esc(state.orderQuery) + '"></span>' +
@@ -428,7 +470,7 @@
           '</tr>'
         ).join('') + '</tbody></table></div>'
         : '<p class="cell-muted" style="padding-block:16px">Sem encomendas com estes filtros.</p>') +
-      '</div>';
+      '</div>');
 
     const search = $('#order-search');
     if (search) {
@@ -444,10 +486,10 @@
       state.orderStatus = button.getAttribute('data-status-filter');
       renderTab();
     }));
-    $$('[data-order-status]', main).forEach(select => select.addEventListener('change', () => {
+    $$('[data-order-status]', main).forEach(select => select.addEventListener('change', async () => {
       S.orders.update(select.getAttribute('data-order-status'), { status: select.value });
       toast('Encomenda ' + select.getAttribute('data-order-status') + ' → ' + S.STATUS_LABELS[select.value] + '.');
-      renderShell();
+      await renderShell();
       renderTab();
     }));
     $$('[data-order-view]', main).forEach(button => button.addEventListener('click', () => openOrder(button.getAttribute('data-order-view'))));
@@ -490,19 +532,19 @@
         '<button class="button button-outline" type="button" id="order-delete" style="color:#8a3f2b;border-color:#dcb9aa">Eliminar encomenda</button>' +
       '</div>');
 
-    $('#order-save').addEventListener('click', () => {
+    $('#order-save').addEventListener('click', async () => {
       S.orders.update(order.ref, { status: $('#of-status').value, payment: $('#of-payment').value });
       closeModal();
       toast('Encomenda atualizada.');
-      renderShell();
+      await renderShell();
       renderTab();
     });
-    $('#order-delete').addEventListener('click', () => {
+    $('#order-delete').addEventListener('click', async () => {
       if (!window.confirm('Eliminar a encomenda ' + order.ref + '?')) return;
       S.orders.remove(order.ref);
       closeModal();
       toast('Encomenda eliminada.');
-      renderShell();
+      await renderShell();
       renderTab();
     });
   }
@@ -515,7 +557,7 @@
     expenses.forEach(expense => { byCategory[expense.category] = (byCategory[expense.category] || 0) + expense.amount; });
     const categories = Object.keys(byCategory).sort((a, b) => byCategory[b] - byCategory[a]);
 
-    main.innerHTML = '' +
+    main.innerHTML = safe('' +
       '<div class="panel-card"><div class="panel-card-head">' +
         '<div><h2>Registar um gasto</h2><p>Compras, embalagens, portes, feiras… tudo o que sai da caixa.</p></div>' +
       '</div>' +
@@ -543,14 +585,14 @@
             '<td>' + esc(expense.description) + '</td>' +
             '<td><span class="tag-mini">' + esc(expense.category) + '</span></td>' +
             '<td class="cell-money">' + money(expense.amount) + '</td>' +
-            '<td class="cell-actions"><button class="mini-btn is-danger" type="button" data-expense-delete="' + expense.id + '" aria-label="Eliminar gasto">' + icon('close') + '</button></td>' +
+            '<td class="cell-actions"><button class="mini-btn is-danger" type="button" data-expense-delete="' + esc(expense.id) + '" aria-label="Eliminar gasto">' + icon('close') + '</button></td>' +
           '</tr>'
         ).join('') + '</tbody></table></div>'
         : '<p class="cell-muted" style="padding-block:16px">Ainda não há gastos registados.</p>') +
-      '</div>';
+      '</div>');
 
     const form = $('#expense-form');
-    form.addEventListener('submit', event => {
+    form.addEventListener('submit', async event => {
       event.preventDefault();
       const data = new FormData(form);
       const amount = parseFloat(data.get('amount'));
@@ -561,31 +603,31 @@
       }
       S.expenses.save({ date: data.get('date') || S.todayISO(), description, category: data.get('category'), amount });
       toast('Gasto registado.');
-      renderShell();
+      await renderShell();
       renderTab();
     });
 
-    $$('[data-expense-delete]', main).forEach(button => button.addEventListener('click', () => {
+    $$('[data-expense-delete]', main).forEach(button => button.addEventListener('click', async () => {
       if (!window.confirm('Eliminar este gasto?')) return;
       S.expenses.remove(button.getAttribute('data-expense-delete'));
       toast('Gasto eliminado.');
-      renderShell();
+      await renderShell();
       renderTab();
     }));
   }
 
   /* ---------------- definições ---------------- */
-  function renderSettings(main) {
+  async function renderSettings(main) {
     const settings = S.settings();
-    const user = S.auth.current() || {};
-    main.innerHTML = '' +
+    const user = (await S.auth.current()) || {};
+    main.innerHTML = safe('' +
       '<div class="panel-grid-2">' +
         '<div class="panel-card"><div class="panel-card-head"><div><h2>Dados da loja</h2><p>Aparecem na loja e nas encomendas.</p></div></div>' +
           '<form id="settings-form"><div class="form-grid">' +
             '<div class="field is-wide"><label for="sf-name">Nome da loja</label><input id="sf-name" name="storeName" value="' + esc(settings.storeName) + '"></div>' +
             '<div class="field is-wide"><label for="sf-email">Email da loja</label><input id="sf-email" name="ownerEmail" type="email" value="' + esc(settings.ownerEmail) + '"></div>' +
-            '<div class="field"><label for="sf-shipping">Portes de envio (€)</label><input id="sf-shipping" name="shipping" type="number" min="0" step="0.05" value="' + settings.shipping + '"></div>' +
-            '<div class="field"><label for="sf-free">Portes grátis a partir de (€)</label><input id="sf-free" name="freeShippingFrom" type="number" min="0" step="0.5" value="' + settings.freeShippingFrom + '"></div>' +
+            '<div class="field"><label for="sf-shipping">Portes de envio (€)</label><input id="sf-shipping" name="shipping" type="number" min="0" step="0.05" value="' + Number(settings.shipping || 0) + '"></div>' +
+            '<div class="field"><label for="sf-free">Portes grátis a partir de (€)</label><input id="sf-free" name="freeShippingFrom" type="number" min="0" step="0.5" value="' + Number(settings.freeShippingFrom || 0) + '"></div>' +
           '</div>' +
           '<div class="form-actions"><button class="button button-primary" type="submit">Guardar</button></div>' +
           '<p class="form-message is-ok" id="settings-message" hidden></p></form>' +
@@ -599,7 +641,7 @@
           '</div>' +
           '<div class="form-actions"><button class="button button-primary" type="submit">Alterar palavra-passe</button></div>' +
           '<p class="form-message" id="password-message" hidden></p>' +
-          '<p class="cell-muted" style="margin-top:14px">A conta da dona é <strong>' + esc(user.email || '') + '</strong>. A palavra-passe inicial é <strong>kikaus2026</strong> — convém trocá-la.</p></form>' +
+          '<p class="cell-muted" style="margin-top:14px">A conta da dona é <strong>' + esc(user.email || '') + '</strong>. A palavra-passe é guardada com PBKDF2-SHA-256 e salt. Nunca a partilhe.</p></form>' +
         '</div>' +
       '</div>' +
 
@@ -619,9 +661,9 @@
           '<div><h3>Registar gastos</h3><p>Gastos → indique data, valor e categoria. Tudo entra automaticamente no lucro líquido.</p></div>' +
           '<div><h3>Ler os lucros</h3><p>Receita − custo dos produtos = lucro bruto. Lucro bruto − gastos = lucro líquido.</p></div>' +
         '</div>' +
-      '</div>';
+      '</div>');
 
-    $('#settings-form').addEventListener('submit', event => {
+    $('#settings-form').addEventListener('submit', async event => {
       event.preventDefault();
       const data = new FormData(event.target);
       S.saveSettings({
@@ -634,11 +676,11 @@
       message.textContent = 'Dados da loja guardados.';
       message.hidden = false;
       toast('Definições guardadas.');
-      renderShell();
+      await renderShell();
       renderTab();
     });
 
-    $('#password-form').addEventListener('submit', event => {
+    $('#password-form').addEventListener('submit', async event => {
       event.preventDefault();
       const data = new FormData(event.target);
       const message = $('#password-message');
@@ -648,7 +690,7 @@
         message.hidden = false;
         return;
       }
-      const result = S.auth.changePassword(data.get('current'), data.get('next'));
+      const result = await S.auth.changePassword(data.get('current'), data.get('next'));
       message.className = 'form-message ' + (result.ok ? 'is-ok' : 'is-error');
       message.textContent = result.ok ? 'Palavra-passe alterada com sucesso.' : result.error;
       message.hidden = false;
@@ -672,25 +714,25 @@
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        const result = S.importData(String(reader.result));
+      reader.onload = async () => {
+        const result = await S.importData(String(reader.result));
         if (!result.ok) { toast(result.error, 'error'); return; }
         toast('Cópia importada.');
-        renderShell();
+        await renderShell();
         renderTab();
       };
       reader.readAsText(file);
     });
 
-    $('#reset-data').addEventListener('click', () => {
+    $('#reset-data').addEventListener('click', async () => {
       if (!window.confirm('Repor os dados de demonstração? Todas as alterações feitas neste navegador serão perdidas.')) return;
-      S.resetDemo();
-      toast('Dados de demonstração repostos.');
-      renderShell();
+      await S.resetDemo();
+      toast('Dados de demonstração repostos. A palavra-passe da dona volta a estar em primeiro acesso.');
+      await renderShell();
       renderTab();
     });
   }
 
   /* ---------------- arranque ---------------- */
-  bootPanel();
+  S.ready().then(bootPanel).catch(error => console.error(error));
 })();

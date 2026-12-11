@@ -4,10 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f8f6ee">
-  <script>
-    // Aplica o tema guardado antes da página ser desenhada (evita o flash claro).
-    try { if (localStorage.getItem('kikaus.tema') === 'escuro') document.documentElement.dataset.theme = 'dark'; } catch (error) {}
-  </script>
+  <script src="boot.js"></script>
   <meta name="description" content="Entre na sua conta para acompanhar as encomendas da Kikau’s Retrosaria.">
   <title>A minha conta — Kikau’s Retrosaria</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -17,6 +14,7 @@
   <link rel="stylesheet" href="loja.css">
   <link rel="stylesheet" href="tema.css">
   <script src="script.js" defer></script>
+  <script src="security.js" defer></script>
   <script src="store.js" defer></script>
   <script src="loja.js" defer></script>
   
@@ -104,13 +102,8 @@
         <aside class="auth-side">
           <h3>Duas portas, uma retrosaria.</h3>
           <p>Os clientes entram para ver as encomendas. A dona da loja entra no painel para gerir produtos, encomendas e contas.</p>
-          <div class="demo-box">
-            <span>Contas de demonstração</span>
-            <code>Cliente — ana.marques@exemplo.pt / cliente123<br>Dona — kikau@kikaus.pt / kikaus2026</code>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="button button-outline" type="button" data-demo-login="cliente" style="min-height:36px;padding:6px 11px;font-size:10.5px">Entrar como cliente</button>
-              <button class="button button-outline" type="button" data-demo-login="dona" style="min-height:36px;padding:6px 11px;font-size:10.5px">Entrar como dona</button>
-            </div>
+          <div class="notice notice-info" style="margin-top:16px">
+            <span>Esta é uma demonstração guardada no seu navegador: crie uma conta livremente. A conta da dona é configurada no primeiro acesso ao painel, com uma palavra-passe só sua.</span>
           </div>
           <p style="margin-top:18px"><a class="text-link" href="admin.html">Ir para o painel da dona <svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"/></svg></a></p>
         </aside>

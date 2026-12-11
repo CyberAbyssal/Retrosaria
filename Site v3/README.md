@@ -8,16 +8,22 @@ Site em português, em HTML, CSS e JavaScript, inspirado no universo de linhas, 
 2. Abra `index.html` num navegador (duplo clique). Tudo funciona offline.
 3. Para publicar, envie todos os ficheiros e a pasta `assets/` para um alojamento estático (Netlify, Vercel, GitHub Pages, cPanel…). Mantenha a mesma estrutura de pastas.
 
-## Acessos de demonstração
+## Acessos
 
-| Quem | Email | Palavra-passe |
-| --- | --- | --- |
-| **Dona da loja** (painel) | `kikau@kikaus.pt` | `kikaus2026` |
-| Cliente (exemplo) | `ana.marques@exemplo.pt` | `cliente123` |
+- Painel da dona: **`admin.html`**. No **primeiro acesso** a loja pede para definir a
+  palavra-passe da dona (mínimo 8 caracteres). Não existe palavra-passe publicada.
+- Cliente: crie uma conta em **`conta.html`**. Cada conta tem a sua própria palavra-passe.
+- A palavra-passe pode ser alterada em **Painel → Definições → Segurança**.
 
-- Painel: **`admin.html`** (também há um botão "Entrar com estes dados").
-- Conta de cliente: **`conta.html`**.
-- A palavra-passe da dona pode ser alterada em **Painel → Definições → Segurança**.
+> **Segurança.** As palavras-passe são guardadas com **PBKDF2-SHA-256** (120 000
+> iterações, salt por utilizador) e as sessões são assinadas com **HMAC-SHA-256**,
+> com validade de 8 horas. Os links de confirmação de encomenda só abrem na
+> conta que fez a compra (ou no painel da dona). As cópias de segurança não
+> incluem contas nem palavras-passe e são validadas antes de importar.
+>
+> Ainda assim, isto continua a ser um **site estático**: toda a base de dados
+> vive no navegador. Para uma loja real (vários dispositivos, pagamentos), é
+> necessário um servidor — ver a secção "Como funcionam os dados".
 
 ## Páginas
 
@@ -84,6 +90,7 @@ Os valores de exemplo são fictícios e servem para mostrar o painel a funcionar
 Tudo é guardado **no próprio navegador** (`localStorage`), sem servidor, sem base de dados e sem serviços externos:
 
 - Os dados ficam apenas no computador/telefone onde a loja é usada.
+- Os dados antigos (`kikaus.db.v2`) são migrados automaticamente para `kikaus.db.v3`; as contas antigas têm de definir uma palavra-passe nova.
 - Limpar os dados do navegador apaga a loja.
 - Cada dispositivo tem o seu próprio catálogo e as suas encomendas.
 - Para mover os dados, use **Definições → Descarregar cópia (.json)** e depois **Importar cópia**.
@@ -93,6 +100,9 @@ Isto é ideal para testar e mostrar. Para uma loja **verdadeira** — vários cl
 ## Personalizar
 
 - **Cores, tipografia, espaçamentos:** `styles.css` (base do site), `pages.css` (páginas), `loja.css` (loja e painel), `tema.css` (modo escuro).
+- **Segurança:** `security.js` (PBKDF2, HMAC de sessão, validação de backups, sanitização). Tem de ser carregado **antes** de `store.js`.
+- **Arranque/tema:** `boot.js` (aplica o tema antes de desenhar; sem scripts inline, para a CSP poder ser estrita).
+- **Cabeçalhos:** `_headers` (Netlify/Vercel/GitHub Pages) e `staticwebapp.config.json` (Azure). Copie os cabeçalhos para o seu alojamento; em servidores próprios, configure CSP/`X-Frame-Options`/`nosniff` no servidor.
 - **Produtos, encomendas e gastos iniciais:** `store.js` (objeto `SEED_PRODUCTS`, `SEED_EXPENSES`, função `buildSeedOrders`).
 - **Lógica da loja:** `store.js` (dados, carrinho, contas, estatísticas), `loja.js` (catálogo, produto, carrinho, conta), `painel.js` (painel da dona).
 - **Tema claro/escuro:** `tema.css` + o bloco de alternância no fim de `script.js`.

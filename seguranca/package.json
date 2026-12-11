@@ -4,7 +4,8 @@
   "private": true,
   "description": "Harness e ataques automatizados contra o site Kikau's Retrosaria (Site v3).",
   "scripts": {
-    "test": "node attacks/run-all.js"
+    "test": "node attacks/run-all.js",
+    "regression": "node regression/run.js"
   },
   "dependencies": {
     "jsdom": "^31.2.0"

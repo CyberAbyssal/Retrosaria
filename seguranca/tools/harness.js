@@ -42,6 +42,19 @@ async function loadPage(htmlFile, localStorageSeed, query) {
   const vc = quietConsole();
   const dom = new JSDOM(html, { url, runScripts: 'outside-only', virtualConsole: vc, pretendToBeVisual: true });
   const win = dom.window;
+  // jsdom não expõe Web Crypto nem btoa/atob em todos os contextos: polyfill de teste.
+  const nodeCrypto = require('crypto').webcrypto;
+  if (!win.crypto || !win.crypto.subtle) {
+    Object.defineProperty(win, 'crypto', { value: nodeCrypto, configurable: true });
+  }
+  if (typeof win.btoa !== 'function') {
+    win.btoa = value => Buffer.from(String(value), 'binary').toString('base64');
+    win.atob = value => Buffer.from(String(value), 'base64').toString('binary');
+  }
+  if (typeof win.TextEncoder !== 'function') {
+    win.TextEncoder = require('util').TextEncoder;
+    win.TextDecoder = require('util').TextDecoder;
+  }
   if (localStorageSeed) {
     Object.keys(localStorageSeed).forEach(k => win.localStorage.setItem(k, localStorageSeed[k]));
   }

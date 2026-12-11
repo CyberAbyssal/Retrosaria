@@ -5,22 +5,22 @@
     "found": 124149773,
     "target": "k24v4zn",
     "tried": 400000000,
-    "seconds": 18.85,
-    "rate": 21218592,
-    "full_space_seconds": 202
+    "seconds": 19.5,
+    "rate": 20513312,
+    "full_space_seconds": 209
   },
   "findings": [
     {
       "id": "F2.5",
       "title": "Espaço de hash exequível por força bruta",
-      "detail": "A versão nativa (equivalente ao que uma GPU faz com milhares de threads) corre 21218592 hashes/s. O espaço completo de 2^32 fica em 0.06 h numa máquina; numa GPU de consumo é uma questão de minutos. Qualquer palavra-passe de 6-8 caracteres é recuperável.",
+      "detail": "A versão nativa (equivalente ao que uma GPU faz com milhares de threads) corre 20513312 hashes/s. O espaço completo de 2^32 fica em 0.06 h numa máquina; numa GPU de consumo é uma questão de minutos. Qualquer palavra-passe de 6-8 caracteres é recuperável.",
       "evidence": {
         "found": 124149773,
         "target": "k24v4zn",
         "tried": 400000000,
-        "seconds": 18.85,
-        "rate": 21218592,
-        "full_space_seconds": 202
+        "seconds": 19.5,
+        "rate": 20513312,
+        "full_space_seconds": 209
       }
     }
   ]

@@ -8,6 +8,7 @@
   const $$ = (selector, root) => [...(root || document).querySelectorAll(selector)];
   const money = S.money;
   const esc = S.escape;
+  const safe = window.KikausSecurity ? window.KikausSecurity.sanitizeHtml : (html => html);
   const icon = (name, cls) => '<svg class="icon ' + (cls || '') + '" aria-hidden="true"><use href="#icon-' + name + '"/></svg>';
 
   /* ---------------- avisos rápidos ---------------- */
@@ -127,7 +128,7 @@
 
     function render() {
       const products = S.products.list({ category: state.category, query: state.query, sort: state.sort });
-      grid.innerHTML = products.map(productCard).join('');
+      grid.innerHTML = safe(products.map(productCard).join(''));
       if (countNode) countNode.textContent = products.length + (products.length === 1 ? ' artigo' : ' artigos');
       const empty = $('#shop-empty');
       if (empty) empty.hidden = products.length > 0;
@@ -198,7 +199,7 @@
       const others = S.products.list({ category: product.category }).filter(item => item.id !== product.id).slice(0, 3);
       const fallback = S.products.list().filter(item => item.id !== product.id).slice(0, 3);
       const list = others.length ? others : fallback;
-      related.innerHTML = list.map(productCard).join('');
+      related.innerHTML = safe(list.map(productCard).join(''));
     }
   }
 
@@ -212,13 +213,13 @@
     const checkout = $('#checkout-section');
     const summary = $('#cart-summary');
 
-    const user = S.auth.current();
-    const nameField = $('#co-name');
-    const emailField = $('#co-email');
-    if (user) {
+    S.auth.current().then(user => {
+      const nameField = $('#co-name');
+      const emailField = $('#co-email');
+      if (!user) return;
       if (nameField && !nameField.value) nameField.value = user.name;
       if (emailField && !emailField.value) emailField.value = user.email;
-    }
+    });
 
     function lineHTML(item) {
       const product = item.product;
@@ -246,7 +247,7 @@
     function render() {
       const totals = S.cart.totals();
       const hasItems = totals.items.length > 0;
-      if (linesNode) linesNode.innerHTML = totals.items.map(lineHTML).join('');
+      if (linesNode) linesNode.innerHTML = safe(totals.items.map(lineHTML).join(''));
       if (emptyNode) emptyNode.hidden = hasItems;
       if (layout) layout.hidden = !hasItems;
       if (checkout) checkout.hidden = !hasItems;
@@ -365,10 +366,10 @@
     });
 
     if (loginForm) {
-      loginForm.addEventListener('submit', event => {
+      loginForm.addEventListener('submit', async event => {
         event.preventDefault();
         const data = new FormData(loginForm);
-        const result = S.auth.login(data.get('email'), data.get('password'));
+        const result = await S.auth.login(data.get('email'), data.get('password'));
         if (!result.ok) {
           loginMessage.textContent = result.error;
           loginMessage.className = 'form-message is-error';
@@ -377,12 +378,12 @@
         }
         loginMessage.hidden = true;
         toast('Bem-vinda de volta, ' + result.user.name.split(' ')[0] + '.');
-        render();
+        await render();
       });
     }
 
     if (registerForm) {
-      registerForm.addEventListener('submit', event => {
+      registerForm.addEventListener('submit', async event => {
         event.preventDefault();
         const data = new FormData(registerForm);
         if (data.get('password') !== data.get('password2')) {
@@ -391,7 +392,7 @@
           registerMessage.hidden = false;
           return;
         }
-        const result = S.auth.register({ name: data.get('name'), email: data.get('email'), password: data.get('password') });
+        const result = await S.auth.register({ name: data.get('name'), email: data.get('email'), password: data.get('password') });
         if (!result.ok) {
           registerMessage.textContent = result.error;
           registerMessage.className = 'form-message is-error';
@@ -400,30 +401,20 @@
         }
         registerMessage.hidden = true;
         toast('Conta criada. Bem-vinda à retrosaria.');
-        render();
+        await render();
       });
     }
 
-    $$('[data-demo-login]').forEach(button => {
-      button.addEventListener('click', () => {
-        const isOwner = button.getAttribute('data-demo-login') === 'dona';
-        const result = S.auth.login(isOwner ? 'kikau@kikaus.pt' : 'ana.marques@exemplo.pt', isOwner ? 'kikaus2026' : 'cliente123');
-        if (!result.ok) { toast(result.error, 'error'); return; }
-        toast(isOwner ? 'Sessão iniciada como dona da loja.' : 'Sessão iniciada como cliente.');
-        render();
-      });
-    });
-
     $$('[data-logout]').forEach(button => {
-      button.addEventListener('click', () => {
-        S.auth.logout();
+      button.addEventListener('click', async () => {
+        await S.auth.logout();
         toast('Sessão terminada.');
-        render();
+        await render();
       });
     });
 
-    function render() {
-      const user = S.auth.current();
+    async function render() {
+      const user = await S.auth.current();
       if (authView) authView.hidden = Boolean(user);
       if (accountView) accountView.hidden = !user;
       if (!user) return;
@@ -466,15 +457,15 @@
 
     const profileForm = $('#profile-form');
     if (profileForm) {
-      profileForm.addEventListener('submit', event => {
+      profileForm.addEventListener('submit', async event => {
         event.preventDefault();
         const data = new FormData(profileForm);
         const message = $('#profile-message');
-        const result = S.auth.updateProfile(data.get('name'), data.get('email'));
+        const result = await S.auth.updateProfile(data.get('name'), data.get('email'));
         message.hidden = false;
         message.className = 'form-message ' + (result.ok ? 'is-ok' : 'is-error');
         message.textContent = result.ok ? 'Dados atualizados.' : result.error;
-        if (result.ok) render();
+        if (result.ok) await render();
       });
     }
 
@@ -482,15 +473,25 @@
   }
 
   /* ---------------- confirmação de encomenda ---------------- */
-  function initReceipt() {
+  async function initReceipt() {
     const root = $('#receipt-root');
     if (!root) return;
     const ref = new URLSearchParams(window.location.search).get('ref');
-    const order = ref ? S.orders.get(ref) : null;
-    if (!order) {
-      root.innerHTML = emptyState('Encomenda não encontrada', 'Confirme o número da encomenda que recebeu por email.', '<a class="button button-primary" href="loja.html">Voltar à loja ' + icon('arrow') + '</a>');
+    const result = ref ? await S.orders.view(ref) : { order: null, allowed: false, reason: 'missing' };
+    if (!result.allowed) {
+      const notMine = result.reason === 'forbidden';
+      root.innerHTML = emptyState(
+        notMine ? 'Encomenda privada' : 'Encomenda não encontrada',
+        notMine
+          ? 'Este link só funciona na conta que fez a compra. Entre com o mesmo email usado no checkout.'
+          : 'Confirme o número da encomenda que recebeu por email.',
+        (notMine
+          ? '<a class="button button-primary" href="conta.html">Entrar na minha conta ' + icon('arrow') + '</a>'
+          : '<a class="button button-primary" href="loja.html">Voltar à loja ' + icon('arrow') + '</a>')
+      );
       return;
     }
+    const order = result.order;
     document.title = order.ref + ' — Kikau’s Retrosaria';
     const steps = ['nova', 'em preparação', 'enviada', 'concluida'];
     const current = steps.indexOf(order.status);
@@ -505,7 +506,7 @@
       '<div class="receipt-card">' +
         '<div class="receipt-head-row">' +
           '<div><span class="eyebrow">ENCOMENDA</span><p class="receipt-ref">' + esc(order.ref) + '</p><p class="cell-muted">' + S.fmtDate(order.date) + '</p></div>' +
-          '<div style="text-align:right"><span class="status-pill status-' + esc(order.status.replace(/ /g, '-')) + '">' + esc(S.STATUS_LABELS[order.status] || order.status) + '</span>' +
+          '<div style="text-align:right"><span class="status-pill status-' + esc(String(order.status).replace(/ /g, '-')) + '">' + esc(S.STATUS_LABELS[order.status] || order.status) + '</span>' +
             '<p class="cell-muted" style="margin-top:8px">Pagamento: ' + esc(S.PAYMENT_LABELS[order.payment] || order.payment) + ' · ' + esc(order.paymentMethod || 'MB Way') + '</p></div>' +
         '</div>' +
         '<div class="receipt-items">' +
@@ -538,14 +539,17 @@
     const grid = $('#home-products');
     if (!grid) return;
     const list = S.products.list().filter(product => product.featured).slice(0, 4);
-    grid.innerHTML = (list.length ? list : S.products.list().slice(0, 4)).map(productCard).join('');
+    grid.innerHTML = safe((list.length ? list : S.products.list().slice(0, 4)).map(productCard).join(''));
   }
 
   /* ---------------- arranque ---------------- */
-  initHomeProducts();
-  initShop();
-  initProduct();
-  initCart();
-  initAccount();
-  initReceipt();
+  /* A base de dados é preparada de forma assíncrona (PBKDF2 + chave de sessão). */
+  S.ready().then(() => {
+    initHomeProducts();
+    initShop();
+    initProduct();
+    initCart();
+    initAccount();
+    initReceipt().catch(error => console.error(error));
+  }).catch(error => console.error(error));
 })();
