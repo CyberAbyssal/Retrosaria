@@ -26,7 +26,8 @@ function makeJSDOM(htmlFile, opts) {
 }
 
 /* Carrega uma página real do site, injetando opcionalmente chaves de localStorage. */
-async function loadPage(htmlFile, localStorageSeed, query) {
+async function loadPage(htmlFile, localStorageSeed, query, options) {
+  const opts = options || {};
   const fs = require('fs');
   let html = fs.readFileSync(path.join(SITE, htmlFile), 'utf8');
   // remove todos os <script src=...> — serão executados manualmente com runScripts outside-only
@@ -44,7 +45,10 @@ async function loadPage(htmlFile, localStorageSeed, query) {
   const win = dom.window;
   // jsdom não expõe Web Crypto nem btoa/atob em todos os contextos: polyfill de teste.
   const nodeCrypto = require('crypto').webcrypto;
-  if (!win.crypto || !win.crypto.subtle) {
+  if (opts.insecureCrypto) {
+    // simula file:// sem Web Crypto: crypto existe (getRandomValues) mas sem subtle
+    Object.defineProperty(win, 'crypto', { value: { getRandomValues: nodeCrypto.getRandomValues.bind(nodeCrypto) }, configurable: true });
+  } else if (!win.crypto || !win.crypto.subtle) {
     Object.defineProperty(win, 'crypto', { value: nodeCrypto, configurable: true });
   }
   if (typeof win.btoa !== 'function') {
