@@ -275,7 +275,7 @@
   async function ensureSecrets(database) {
     let changed = false;
     if (!database.secrets) { database.secrets = {}; changed = true; }
-    if (!database.secrets.sessionKey) {
+    if (!database.secrets.sessionKey && Sec.secureContext) {
       database.secrets.sessionKey = Sec.b64(Sec.randomBytes(32));
       bootInfo.sessionKey = database.secrets.sessionKey;
       changed = true;
@@ -340,7 +340,18 @@
   }
 
   async function ready() {
-    if (!dbReady) await initDatabase();
+    if (!dbReady) {
+      try {
+        await initDatabase();
+      } catch (error) {
+        // file:// sem Web Crypto: a loja funciona, mas contas/painel ficam indisponíveis.
+        if (!db) db = seedDatabase();
+        if (!db.secrets) db.secrets = {};
+        if (!db.secrets.sessionKey) db.secrets.sessionKey = '';
+        dbReady = true;
+        bootInfo.insecureContext = true;
+      }
+    }
     return db;
   }
 
@@ -350,6 +361,10 @@
   let cachedToken = null;
 
   async function setSession(payload) {
+    if (!db || !db.secrets || !db.secrets.sessionKey) {
+      // contexto inseguro: as sessões não podem ser assinadas
+      return;
+    }
     if (!payload) {
       cachedSession = null;
       cachedToken = null;
@@ -741,6 +756,9 @@
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
   async function login(email, password) {
+    if (!Sec.secureContext) {
+      return { ok: false, error: 'Neste modo (ficheiro aberto diretamente) o início de sessão está desativado. Abra o site por http://localhost ou https://.' };
+    }
     const clean = String(email || '').trim().toLowerCase();
     const user = db.users.find(item => String(item.email).toLowerCase() === clean);
     if (!user || !user.password || !user.password.startsWith('pbkdf2$')) {
@@ -764,6 +782,9 @@
 
   /* Primeira configuração da dona: define a palavra-passe antes de qualquer acesso. */
   async function claimOwner(email, password) {
+    if (!Sec.secureContext) {
+      return { ok: false, error: 'Neste modo (ficheiro aberto diretamente) não é possível definir a palavra-passe. Abra o site por http://localhost ou https://.' };
+    }
     if (String(password || '').length < 8) return { ok: false, error: 'A palavra-passe precisa de pelo menos 8 caracteres.' };
     const owner = db.users.find(user => user.role === 'dona');
     if (!owner) return { ok: false, error: 'Conta da dona não encontrada.' };
@@ -780,6 +801,9 @@
   }
 
   async function register(data) {
+    if (!Sec.secureContext) {
+      return { ok: false, error: 'Neste modo (ficheiro aberto diretamente) não é possível criar contas. Abra o site por http://localhost ou https://.' };
+    }
     const email = String(data.email || '').trim().toLowerCase();
     if (!EMAIL_RE.test(email)) return { ok: false, error: 'Escreva um email válido.' };
     if (db.users.some(user => String(user.email).toLowerCase() === email)) return { ok: false, error: 'Já existe uma conta com este email.' };

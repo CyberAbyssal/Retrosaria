@@ -348,6 +348,14 @@
   function initAccount() {
     const root = $('#account-root');
     if (!root) return;
+    if (window.KikausSecurity && !window.KikausSecurity.secureContext) {
+      const notice = document.createElement('div');
+      notice.className = 'notice notice-warn';
+      notice.style.marginBlock = '16px';
+      notice.innerHTML = '<span><strong>Modo ficheiro.</strong> As contas e o painel precisam de ser abertos por <code>http://localhost</code> ou <code>https://</code>: o browser não expõe criptografia em <code>file://</code>. A loja e o carrinho funcionam normalmente.</span>';
+      const view = $('#auth-view');
+      if (view) view.prepend(notice);
+    }
     const authView = $('#auth-view');
     const accountView = $('#account-view');
     const tabs = $$('[data-auth-tab]');

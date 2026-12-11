@@ -5,8 +5,17 @@ Site em português, em HTML, CSS e JavaScript, inspirado no universo de linhas, 
 ## Abrir
 
 1. Extraia o ZIP.
-2. Abra `index.html` num navegador (duplo clique). Tudo funciona offline.
-3. Para publicar, envie todos os ficheiros e a pasta `assets/` para um alojamento estático (Netlify, Vercel, GitHub Pages, cPanel…). Mantenha a mesma estrutura de pastas.
+2. **Não abra por duplo clique** (`file://`). O site usa Web Crypto (PBKDF2/HMAC) para as
+   contas e o painel, e os navegadores só o expõem em `http://localhost` ou `https://`.
+   Na pasta do site, arranque um servidor local:
+
+   ```bash
+   npx serve .                 # Node (ou: python3 -m http.server 8080)
+   ```
+
+   Abra depois `http://localhost:3000` (ou `:8080`). A loja e o carrinho também funcionam
+   em `file://`, mas as contas e o painel mostram um aviso a pedir o servidor local.
+3. Para publicar, envie todos os ficheiros e a pasta `assets/` para um alojamento estático (Netlify, Vercel, GitHub Pages, cPanel…). Mantenha a mesma estrutura de pastas. Em `https://` tudo funciona sem passos extra.
 
 ## Acessos
 

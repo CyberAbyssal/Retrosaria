@@ -143,6 +143,21 @@
   }
 
   async function bootPanel() {
+    if (window.KikausSecurity && !window.KikausSecurity.secureContext) {
+      if (gate) {
+        gate.hidden = false;
+        gate.innerHTML = '<div class="gate-card">' +
+          '<div class="gate-mark">' + icon('needle') + '</div>' +
+          '<p class="eyebrow" style="margin-top:14px">ABERTURA SEGURA NECESSÁRIA</p>' +
+          '<h1>Painel indisponível</h1>' +
+          '<p>Está a abrir o site diretamente do ficheiro (<code>file://</code>). Nesse modo o browser não permite as funções de criptografia que protegem o painel.</p>' +
+          '<p>Abra o site através de um servidor local — por exemplo <code>npx serve</code> ou <code>python3 -m http.server</code> — e use <code>http://localhost</code>. A loja/carrinho continuam a funcionar sem isso.</p>' +
+          '<p class="gate-back"><a class="link-quiet" href="index.html">← Voltar ao site</a></p>' +
+          '</div>';
+      }
+      if (app) app.hidden = true;
+      return;
+    }
     const user = await S.auth.current();
     if (!user || user.role !== 'dona') {
       if (gate) gate.hidden = false;

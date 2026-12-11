@@ -7,6 +7,18 @@
 (function () {
   const C = window.crypto || null;
 
+  /* crypto.subtle só existe em contextos seguros (https, localhost). Com duplo
+     clique no ficheiro (file://) alguns browsers não o expõem: nesse caso o site
+     funciona em modo degradado (loja e carrinho) e as funções que precisam de
+     Web Crypto devolvem erro explícito em vez de rebentar a página. */
+  const hasSubtle = Boolean(C && C.subtle && typeof C.subtle.importKey === 'function');
+  function requireSubtle() {
+    if (hasSubtle) return;
+    const error = new Error('Web Crypto indisponível neste contexto (file://). Abra o site por http://localhost ou https://.');
+    error.code = 'INSECURE_CONTEXT';
+    throw error;
+  }
+
   function b64(bytes) {
     let out = '';
     for (let i = 0; i < bytes.length; i += 1) out += String.fromCharCode(bytes[i]);
@@ -32,6 +44,7 @@
 
   /* ---------- palavras-passe: PBKDF2-SHA-256 ---------- */
   async function derive(password, salt, iterations, bits) {
+    requireSubtle();
     const base = await C.subtle.importKey('raw', new TextEncoder().encode(String(password)), 'PBKDF2', false, ['deriveBits']);
     const buffer = await C.subtle.deriveBits(
       { name: 'PBKDF2', salt: fromB64(salt), iterations, hash: 'SHA-256' },
@@ -64,6 +77,7 @@
      viaja com os dados: isto deteta sessões fabricadas à mão/noutro dispositivo,
      não substitui uma sessão com servidor. */
   function hmacKey(raw) {
+    requireSubtle();
     return C.subtle.importKey('raw', fromB64(raw), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
   }
 
@@ -270,6 +284,8 @@
   }
 
   window.KikausSecurity = {
+    secureContext: hasSubtle,
+    requireSubtle,
     randomId,
     randomBytes,
     b64,
